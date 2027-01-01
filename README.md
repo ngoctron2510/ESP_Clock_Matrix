@@ -3,7 +3,8 @@
 Đồng hồ LED matrix ESP32 hiển thị giờ, thứ, ngày dương lịch, âm lịch, thời tiết ngoài trời, nhiệt độ trong nhà, cùng nội dung chạy chữ tiếng Việt. Dự án hỗ trợ hai cấu hình màn hình **64 × 32 (P5)** và **128 × 64 (P2.5)**.
 
 Repository: https://github.com/ngoctron2510/ESP_Clock_Matrix
-
+## Demo
+![Demo](https://youtu.be/BUe1Q6WPIAQ)
 
 ## Tính năng
 
