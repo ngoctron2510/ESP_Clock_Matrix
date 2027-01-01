@@ -4,7 +4,6 @@
 
 Repository: https://github.com/ngoctron2510/ESP_Clock_Matrix
 
-![Kết nối WiFi](connect-wifi.jpg)
 
 ## Tính năng
 
@@ -282,4 +281,4 @@ ESP_Clock_Matrix/
 
 ## Tác giả
 Huỳnh Ngọc Trọn — Mobile: [0963251086]
-Có tham khảo phát triển từ https://github.com/mvtcode/esp32- project/tree/clock của [Mạc Tân]— Mobile: [0964 335 688]
+Có tham khảo phát triển từ https://github.com/mvtcode/esp32-project/tree/clock của [Mạc Tân]— Mobile: [0964 335 688] và https://github.com/daonguyen207/FontMaker
