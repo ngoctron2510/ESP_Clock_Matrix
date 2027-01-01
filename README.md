@@ -4,7 +4,8 @@
 
 Repository: https://github.com/ngoctron2510/ESP_Clock_Matrix
 ## Demo
-![Demo](https://youtu.be/BUe1Q6WPIAQ)
+[https://youtu.be/BUe1Q6WPIAQ/
+![Youtube](video-thumb.jpg)]((https://youtu.be/BUe1Q6WPIAQ/)
 
 ## Tính năng
 
