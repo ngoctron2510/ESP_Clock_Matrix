@@ -1,285 +1,559 @@
-# ESP_Clock_Matrix
+# ESP32 LED Matrix Clock
 
-Đồng hồ LED matrix ESP32 hiển thị giờ, thứ, ngày dương lịch, âm lịch, thời tiết ngoài trời, nhiệt độ trong nhà, cùng nội dung chạy chữ tiếng Việt. Dự án hỗ trợ hai cấu hình màn hình **64 × 32 (P5)** và **128 × 64 (P2.5)**.
+Đồng hồ LED Matrix P5 64x32 thông minh với ESP32, hiển thị thời gian, ngày tháng, âm lịch, thông tin thời tiết và môi trường trong nhà với hiệu ứng gradient đầy màu sắc.
 
-Repository: https://github.com/ngoctron2510/ESP_Clock_Matrix
+![Version](https://img.shields.io/badge/version-2.2.0-blue)
+![Platform](https://img.shields.io/badge/platform-ESP32-green)
+![License](https://img.shields.io/badge/license-MIT-orange)
 
-![Kết nối WiFi](connect-wifi.jpg)
+## 🎬 Demo
 
-## Tính năng
+Video demo trên tiktok:
+[https://vt.tiktok.com/ZSaMTVyBm/
+![Tiktok](video-thumb.jpg)](https://vt.tiktok.com/ZSaMTVyBm/)
 
-- Đồng hồ HH:MM, tùy chọn hiển thị giây ở góc.
-- 7 kiểu font đồng hồ + nhiều font tiếng Việt IOT47/VE8.
-- Nhiều hiệu ứng: tĩnh, cầu vồng ngang/đồng bộ, thở, lửa, đại dương, rừng xanh, hoàng hôn neon, băng giá và ngẫu nhiên.
-- Hàng thông tin luân phiên mỗi 5 giây:
-  - Thứ trong tuần.
-  - Ngày/tháng/năm dương lịch.
-  - Thời tiết Open-Meteo: nhiệt độ và độ ẩm.
-  - Nhiệt độ trong nhà đọc từ NTC.
-  - Âm lịch, có chế độ hiển thị đầy đủ hoặc rút gọn.
-  - Chạy chữ tiếng Việt theo chiều ngang.
-- Hơn 10 hiệu ứng chuyển dòng thông tin: trượt, fade, blink, nảy, wipe, quét mở và ngẫu nhiên.
-- Tùy chỉnh màu riêng và hiệu ứng riêng cho từng thành phần.
-- Màn hình 64×32 hoặc 128×64, có thể chọn trong giao diện web.
-- Tự động điều chỉnh độ sáng theo LDR hoặc chọn độ sáng thủ công.
-- Chế độ ngủ theo khung giờ, hỗ trợ khoảng thời gian qua đêm.
-- RTC RX8025/R8025 I2C giữ giờ khi mất điện hoặc mất WiFi.
-- Đồng bộ NTP nhiều máy chủ, có thể đặt chu kỳ từ 15 phút đến 24 giờ.
-- FreeRTOS đọc cảm biến và tải thời tiết ở background.
-- Cấu hình WiFi, thành phố, GPS, hiển thị, font, màu sắc và OTA bằng trang web.
-- AP Mode/captive portal tự động khi chưa có cấu hình.
-- Cập nhật firmware qua OTA trên trình duyệt.
-- Lưu toàn bộ cấu hình vào NVS.
-- Nút reset cấu hình: nhấn nút BOOT hoặc nút ngoài GPIO0 để xóa NVS và khởi động lại AP Mode.
+## ✨ Tính Năng
 
-## Danh sách linh kiện
+### 🕐 Hiển Thị Đồng Hồ
 
-| Linh kiện | Ghi chú |
-|---|---|
-| ESP32 DevKit V1 | ESP32 DEV/DOIT phổ biến |
-| LED Matrix HUB75 | Hỗ trợ 64×32 P5 hoặc 128×64 P2.5 |
-| RTC RX8025/R8025 | Module RTC I2C, địa chỉ `0x32` |
-| NTC | Cảm biến nhiệt độ trong nhà qua ADC |
-| LDR | Cảm biến ánh sáng để tự động chỉnh độ sáng |
-| Đèn LED trạng thái | Nối GPIO33 |
-| Nguồn 5V | Khuyến nghị tối thiểu 2A cho module LED |
+- **Giờ:Phút** với font chữ lớn (size 2) và hiệu ứng gradient rainbow
+- **Giây** hiển thị ở góc phải với font nhỏ (size 1)
+- Dấu hai chấm `:` với hiệu ứng chuyển động động (ping-pong animation)
+- Tự động đồng bộ thời gian qua NTP (Network Time Protocol)
+- **Backup Thời Gian Thực (RTC)**: Tích hợp module DS1302 giúp giữ giờ chính xác ngay cả khi mất điện hoặc mất WiFi. Tự động đồng bộ từ NTP sang RTC mỗi giờ.
+- Múi giờ GMT+7 (Việt Nam)
 
-## Sơ đồ chân
+### 📅 Hiển Thị Luân Phiên (Mỗi 5 giây)
 
-Cấu hình chân hiện tại nằm trong [`src/pins.h`].
+Luân phiên hiển thị 4 chế độ:
 
-### HUB75 LED Matrix
+1. **Thứ và Ngày/Tháng**: "Thứ 2, 18/01" hoặc "CNhật, 18/01"
+2. **Thời Tiết Ngoài Trời**: Biểu tượng cây (🌲) kèm nhiệt độ/độ ẩm từ API.
+3. **Môi Trường Trong Nhà**: Biểu tượng nhà (🏠) kèm nhiệt độ/độ ẩm thực tế từ cảm biến AHT10.
+4. **Âm Lịch**: "AL18/12/26" (ngày/tháng/năm âm lịch)
 
-| Tín hiệu HUB75 | GPIO ESP32 |
-|---|---:|
-| R1 | 17 |
-| G1 | 5 |
-| B1 | 16 |
-| R2 | 18 |
-| G2 | 19 |
-| B2 | 23 |
-| A | 22 |
-| B | 21 |
-| C | 26 |
-| D | 25 |
-| E | 4 |
-| CLK | 14 |
-| LAT | 27 |
-| OE | 13 |
-| GND | GND |
+### 🌈 Hiệu Ứng & Giao Diện
 
-`GPIO4` là chân E của HUB75 nhưng không được kích hoạt với panel 64×32. Nó được kích hoạt cho cấu hình 128×64.
+- Gradient màu rainbow tự động chuyển đổi giữa các chế độ.
+- Biểu tượng (Icons) tùy chỉnh thay thế cho các nhãn văn bản (O:, I:).
+- Spacing tối ưu, dấu chấm thập phân chỉ chiếm 1 pixel giúp hiển thị gọn gàng.
+- **Background Tasks**: Sử dụng FreeRTOS Tasks để đọc cảm biến và lấy dữ liệu thời tiết ở background, đảm bảo màn hình LED không bao giờ bị nháy (flicker).
 
-### I2C RTC RX8025/R8025
+### 🌤️ Thông Tin Thời Tiết & Cảm Biến
 
-| RTC | GPIO ESP32 |
-|---|---:|
-| SDA | 15 |
-| SCL | 32 |
-| VCC | 3.3V |
-| GND | GND |
+- **Ngoài trời**: Tự động lấy dữ liệu từ Open-Meteo API (cập nhật mỗi 10 phút).
+- **Trong nhà**: Đọc trực tiếp từ cảm biến AHT10 (cập nhật mỗi 20 giây).
+- Hiển thị nhiệt độ (°C) và độ ẩm (%).
 
-Địa chỉ I2C: `0x32`.
+### 📱 Cấu Hình Qua Web
 
-### Cảm biến analog và đèn trạng thái
+- Giao diện web thân thiện để cấu hình WiFi.
+- Chọn thành phố từ danh sách có sẵn (Hà Nội, TP.HCM, Đà Nẵng, v.v.).
+- Tự động điền tọa độ GPS khi chọn thành phố.
+- **Điều chỉnh độ sáng màn hình** (10-100%) qua slider.
+- **Cấu hình chế độ ngủ**:
+  - Bật/tắt chế độ ngủ
+  - Chọn giờ bắt đầu và kết thúc (hỗ trợ qua đêm, vd: 22:00 - 07:00)
+  - Độ sáng khi ngủ: 0-100% (0 = tắt màn hình hoàn toàn)
+- Lưu cấu hình vĩnh viễn vào NVS (Non-Volatile Storage).
 
-| Thiết bị | GPIO ESP32 | Chức năng |
-|---|---:|---|
-| NTC | 34 | Đọc nhiệt độ, ADC1 |
-| LDR | 35 | Đọc ánh sáng, ADC1 |
-| LED trạng thái | 33 | Báo trạng thái hoạt động |
-| Nút reset cấu hình | 0 | Nhấn để xóa cấu hình |
+### 🔄 Reset Về Chế Độ Cấu Hình
 
-NTC và LDR chỉ dùng ADC1 để tránh xung đột với WiFi. Thông số mặc định:
+- Sử dụng nút **BOOT** có sẵn trên board ESP32 (GPIO 0).
+- Nhấn một lần để xóa cấu hình và khởi động lại.
+- Tự động chuyển sang AP Mode để cấu hình lại.
 
-- Điện trở nối tiếp NTC: `10 kΩ`.
-- Điện trở danh định: `10 kΩ` tại `25°C`.
-- Hệ số Beta: `3950`.
-- Các chân ADC dùng độ phân giải 12-bit.
+## ✅ Checklist Tính Năng Đã Hoàn Thành
+
+### Hiển Thị & Giao Diện (v2.1.0)
+
+- [x] Hiển thị giờ:phút với font chữ lớn và hiệu ứng gradient rainbow
+- [x] Hiển thị giây ở góc phải
+- [x] Dấu hai chấm với hiệu ứng chuyển động (ping-pong animation)
+- [x] Hiển thị thứ và ngày/tháng
+- [x] Hiển thị thông tin thời tiết (nhiệt độ và độ ẩm)
+- [x] Hiển thị âm lịch
+- [x] Luân phiên hiển thị các thông tin mỗi 5 giây
+- [x] Thay thế "O:" và "I:" bằng Icons (Cây 🌲 và Nhà 🏠)
+- [x] Fix lỗi nháy màn hình bằng FreeRTOS Tasks
+- [x] Tối ưu spacing và hiển thị dấu chấm 1-pixel
+
+### Kết Nối & Đồng Bộ (v2.1.0)
+
+- [x] Tự động đồng bộ thời gian qua NTP
+- [x] Kết nối WiFi với cấu hình đã lưu
+- [x] Lấy dữ liệu thời tiết từ Open-Meteo API
+- [x] Cập nhật thời tiết mỗi 10 phút
+- [x] Tự động kết nối lại (Retry) khi WiFi mất tín hiệu
+
+### Phần Cứng (v2.1.0)
+
+- [x] Tích hợp module RTC DS1302 (Backup thời gian)
+- [x] Tích hợp cảm biến AHT10 (Nhiệt độ/Độ ẩm trong nhà)
+- [x] Tự động đồng bộ NTP -> RTC
+
+### Cấu Hình (v2.2.0)
+
+- [x] Chế độ AP Mode để cấu hình WiFi
+- [x] Giao diện web thân thiện
+- [x] Chọn thành phố từ danh sách có sẵn
+- [x] Tự động điền tọa độ GPS khi chọn thành phố
+- [x] Lưu cấu hình vào NVS (Non-Volatile Storage)
+- [x] Nút reset phần cứng (nút BOOT)
+- [x] **Điều chỉnh độ sáng qua Web** (10-100%)
+- [x] **Chế độ ngủ thông minh** (hẹn giờ tắt/giảm sáng)
+- [x] **Font tiếng Việt cho Giờ:Phút**: chỉ gồm font cao từ 16px trở lên
+      (68 font trong `vn_font`, lấy từ IOT47 FontMaker)
+- [x] **Hiệu ứng Ngẫu nhiên (Random)** cho từng thành phần hiển thị: tự đổi
+      hiệu ứng màu mỗi 8-15 giây
+- [x] **12 hiệu ứng chuyển đổi dòng dưới**: 4 kiểu trượt, mờ dần (fade),
+      nhấp nháy (blink), nảy lò xo, trượt chéo, 2 kiểu quét mở (wipe) và Ngẫu nhiên
+- [x] **Âm lịch 2 kiểu hiển thị**: đầy đủ `Âm lịch: ngày/tháng` hoặc rút gọn `ÂL: ngày/tháng`
+- [x] Truy cập web qua IP mạng LAN (không còn lỗi 404)
+
+## 📋 TODO - Tính Năng Sắp Triển Khai
+
+### Cải Thiện Kết Nối WiFi
+
+- [x] **Retry Connect WiFi** (v2.0.x): Tự động thử kết nối lại WiFi khi mất kết nối hoặc kết nối thất bại, hiện tại phải nhấn phím reset để kết nối lại.
+- [x] **WiFi Captive Portal** (v2.1.x): Tự động chuyển hướng đến trang cấu hình khi kết nối AP mode (không cần nhập địa chỉ IP thủ công)
+- [x] **Danh sách WiFi** (v2.1.x): Hiển thị danh sách các mạng WiFi khả dụng trong trang web cấu hình để dễ dàng chọn
+
+### Điều Chỉnh Hiển Thị
+
+- [x] **Điều chỉnh độ sáng runtime** (v2.2.0): Cho phép thay đổi độ sáng LED Matrix qua giao diện web mà không cần upload lại code
+- [x] **Chế độ ngủ thông minh** (v2.2.0):
+  - Cấu hình giờ ngủ và giờ thức (ví dụ: 23:00 - 06:00)
+  - Tùy chọn giảm độ sáng hoặc tắt hoàn toàn màn hình trong giờ ngủ
+  - Tự động bật lại màn hình khi đến giờ thức
+- [ ] **Hiển thị ngày đặc biệt** (v2.3.x):
+  - Hiển thị ngày lễ đặc biệt (như Tết, Giáng sinh, v.v.)
+- [ ] **Hiển thị ngày tốt xấu** (v2.3.x):
+  - Hiển thị ngày tốt xấu dựa trên ngày âm lịch
+- [ ] **Hiển thị ngày sinh nhật** (v2.3.x):
+  - Hiển thị ngày sinh nhật của bạn, bạn bè, nyc
+- [ ] **Lưu trữ và hiển thị log** (v2.4.x):
+  - Lưu trữ log vào database
+  - Hiển thị log qua giao diện web các thông tin: nhiệt độ, độ ẩm của ngày nào đó đã lưu.
+
+### Tích Hợp Module Âm Thanh
+
+- [ ] **Hẹn giờ báo thức** (v2.5.x):
+  - Cấu hình nhiều báo thức qua giao diện web
+  - Chọn nhạc chuông báo thức
+  - Tùy chọn lặp lại theo ngày trong tuần
+  - Hiển thị biểu tượng báo thức trên màn hình LED
+- [ ] **Loa Bluetooth** (v2.5.x):
+  - Biến đồng hồ thành loa Bluetooth
+  - Kết nối với điện thoại để phát nhạc
+  - Hiển thị tên bài hát đang phát trên màn hình LED (nếu có metadata)
+  - Điều khiển âm lượng qua giao diện web hoặc nút bấm
+
+### Tích hợp module tùy chọn (có thể có hoặc không)
+
+- [x] **Module thời gian thực DS1302** (v2.1.0)
+- [x] **Cảm biến nhiệt độ, độ ẩm AHT10** (v2.1.0)
+- [ ] **Cảm biến chất lượng không khí BME680** (v2.6.x):
+  - Hiển thị chất lượng không khí trên màn hình LED
+- [ ] **Cảm biến ánh sáng BH1750** (v2.6.x):
+  - Tự động điều chỉnh độ sáng LED Matrix theo ánh sáng môi trường
+- [ ] **Module ESP-NOW** (v2.6.x):
+  - Giao tiếp với các ESP32 khác để chia sẻ dữ liệu với các module khác.
+- [ ] **Module radar** (v2.7.x):
+  - Phát hiện chuyển động, người, vật thể đến gần để điều chỉnh độ sáng cho phù hợp.
+- [ ] **Module GPS** (v2.7.x):
+  - Lấy tọa độ GPS để hiển thị thời tiết hiện tại mà không cần phải config thủ công (điện thoại có thể được nhưng chỉ hỗ trợ web có SSL (HTTPS).
+- [ ] **Làm MCP cho AI** (v3.x.x):
+  - làm MCP cho AI (model context protocol)
+
+### Tích hợp xiaozhi (dùng Esp32-s3)
+
+- [ ] **Tích hợp xiaozhi** (v4.x.x):
+  - Tích hợp xiaozhi vào esp32-s3 để làm chatbot âm thanh
+  - Điều khiển thiết bị thông qua giọng nói
+
+## 🛠️ Yêu Cầu Phần Cứng
+
+Danh sách linh kiện - phần cứng sử dụng: [Google Sheet](https://docs.google.com/spreadsheets/d/1swM3OM9-xU4paUzBfFUdlDwbnLg4lPnLfiZTFbzTzyY/edit?usp=sharing)
+
+### Linh Kiện Chính
+
+| Linh Kiện         | Mô Tả                             |
+| ----------------- | --------------------------------- |
+| ESP32 DevKit V1   | Board điều khiển chính            |
+| LED Matrix P5     | 64x32 pixels, HUB75 interface     |
+| Module RTC DS1302 | Giữ giờ khi mất điện              |
+| Cảm biến AHT10    | Đo nhiệt độ/độ ẩm trong nhà (I2C) |
+| Nguồn 5V/5A       | Cấp nguồn cho LED Matrix và ESP32 |
+
+### Sơ Đồ Kết Nối
+
+#### 1. LED Matrix (HUB75)
+
+| HUB75 Pin | ESP32 GPIO | Chức Năng     |
+| --------- | ---------- | ------------- |
+| R1        | GPIO25     | Red Data 1    |
+| G1        | GPIO26     | Green Data 1  |
+| B1        | GPIO27     | Blue Data 1   |
+| R2        | GPIO14     | Red Data 2    |
+| G2        | GPIO12     | Green Data 2  |
+| B2        | GPIO13     | Blue Data 2   |
+| A         | GPIO23     | Address A     |
+| B         | GPIO19     | Address B     |
+| C         | GPIO5      | Address C     |
+| D         | GPIO17     | Address D     |
+| CLK       | GPIO16     | Clock         |
+| LAT       | GPIO4      | Latch         |
+| OE        | GPIO15     | Output Enable |
+| GND       | GND        | Ground        |
+
+#### 2. Module RTC DS1302
+
+| DS1302 Pin | ESP32 GPIO |
+| ---------- | ---------- |
+| VCC        | 3.3V       |
+| GND        | GND        |
+| CLK        | GPIO32     |
+| DAT        | GPIO33     |
+| RST        | GPIO2      |
+
+#### 3. Cảm biến AHT10 (I2C)
+
+| AHT10 Pin | ESP32 GPIO |
+| --------- | ---------- |
+| VCC       | 3.3V       |
+| GND       | GND        |
+| SDA       | GPIO21     |
+| SCL       | GPIO22     |
+
+#### 4. Nút Reset
+
+- Sử dụng nút **BOOT** có sẵn trên board ESP32 (GPIO 0)
+- Nhấn một lần để reset về chế độ cấu hình
 
 > [!CAUTION]
-> Không cấp nguồn 5V cho LED matrix trực tiếp từ chân ESP32. Dùng nguồn 5V riêng đủ dòng, nối chung GND và kiểm tra hướng cắm HUB75.
+> **KHÔNG** cấp nguồn cho LED Matrix từ ESP32! LED Matrix cần nguồn 5V riêng biệt với dòng điện lớn (2-4A). ESP32 chỉ cung cấp tín hiệu điều khiển.
 
-## Cấu hình độ phân giải
+Chi tiết kết nối phần cứng: xem [LED_MATRIX_SETUP.md](LED_MATRIX_SETUP.md)
 
-Chọn loại panel trong trang web:
+## 📦 Cài Đặt
 
-| Cấu hình | Độ phân giải | Độ sâu màu mặc định |
-|---|---:|---:|
-| LED P5 | 64×32 | 8-bit |
-| LED P2.5 | 128×64 | 5-bit |
+### 1. Cài Đặt PlatformIO
 
-Với 128×64, firmware dùng độ sâu màu thấp hơn để tiết kiệm RAM cho WiFi, web server và HTTPS. Hệ thống có cơ chế thử giảm độ sâu màu nếu không đủ bộ nhớ.
-
-## Cài đặt dự án
-
-Yêu cầu:
-
-- Visual Studio Code.
-- PlatformIO IDE.
-- Driver USB cho ESP32.
-
-### Clone repository
+#### Cách 1: PlatformIO CLI
 
 ```bash
-git clone https://github.com/ngoctron2510/ESP_Clock_Matrix.git
-cd ESP_Clock_Matrix
+# Cài đặt qua pip
+pip install -U platformio
+
+# Hoặc qua Homebrew (macOS)
+brew install platformio
 ```
 
-### Build và nạp firmware
+#### Cách 2: VS Code Extension
+
+1. Mở VS Code
+2. Vào Extensions (Ctrl+Shift+X)
+3. Tìm "PlatformIO IDE"
+4. Click Install
+
+### 2. Clone Dự Án
 
 ```bash
-pio run
-pio run --target upload
-pio run --target uploadfs
-pio device monitor
+git clone https://github.com/mvtcode/esp32-project.git
+cd esp32-project
+git checkout clock
 ```
 
-`pio run --target upload` nạp firmware. `pio run --target uploadfs` nạp thư mục [`data/`]chứa giao diện web SPIFFS.
+### 3. Cài Đặt Dependencies
 
-### Partition và OTA
-
-[`platformio.ini`] sử dụng:
-
-```ini
-board_build.filesystem = spiffs
-board_build.partitions = min_spiffs.csv
-monitor_speed = 115200
-upload_speed = 921600
-```
-
-Partition `min_spiffs.csv` có hai vùng app OTA và vùng SPIFFS 128KB. Firmware phải nạp qua USB lần đầu sau khi chuyển sang partition này. OTA không thay thế SPIFFS; nếu giao diện web thay đổi, vẫn cần nạp lại `uploadfs`.
-
-## Cấu hình lần đầu
-
-1. Nạp firmware và filesystem bằng USB.
-2. Khi chưa có cấu hình, ESP32 tạo AP:
-   - SSID: `ESP32_Clock_xxxx`
-   - Mật khẩu: `88888888`
-   - Truy cập: `http://192.168.4.1`
-3. Kết nối điện thoại/máy tính vào AP.
-4. Nhập SSID, mật khẩu WiFi và tọa độ thành phố.
-5. Chọn loại panel, font, độ sáng, thông tin hiển thị, màu sắc, hiệu ứng và chế độ ngủ.
-6. Lưu cấu hình. ESP32 khởi động lại và tự kết nối WiFi.
-
-Trong chế độ bình thường, ESP32 vẫn giữ AP `ESP32_Clock_xxxx` để truy cập cấu hình và OTA trên mạng LAN/AP.
-
-## Cấu hình qua web
-
-Giao diện web hỗ trợ:
-
-- Quét/chọn mạng WiFi.
-- Chọn thành phố Việt Nam có sẵn hoặc nhập tọa độ.
-- Chọn panel 64×32 hoặc 128×64.
-- Chọn font đồng hồ và font tiếng Việt.
-- Bật/tắt giây.
-- Bật/tắt thứ, ngày dương lịch, thời tiết ngoài, nhiệt độ trong nhà và âm lịch.
-- Chọn định dạng âm lịch đầy đủ hoặc rút gọn.
-- Tùy chỉnh text chạy chữ, tốc độ, font, màu và hiệu ứng.
-- Tùy chỉnh màu RGB và hiệu ứng cho từng thành phần.
-- Chỉnh độ sáng thủ công 10–100%.
-- Bật tự động độ sáng theo LDR.
-- Cấu hình chế độ ngủ và độ sáng ban đêm.
-- Chọn chu kỳ đồng bộ NTP → RTC.
-- Cập nhật firmware OTA.
-
-Thư mục giao diện: [`data/index.html`].
-
-## Cập nhật OTA
-
-1. Build firmware:
-
-   ```bash
-   pio run
-   ```
-
-2. Mở file `.pio/build/esp32dev/firmware.bin`.
-3. Truy cập trang web ESP32 qua AP hoặc IP LAN.
-4. Chọn mục **Cập nhật Firmware qua WiFi (OTA)**.
-5. Chọn `firmware.bin`, nhấn nạp và không tắt nguồn trong khi ghi.
-
-Firmware được ghi vào vùng OTA trống, kiểm tra tính hợp lệ rồi khởi động lại. Thiết bị nhận dữ liệu qua `POST /api/ota`.
-
-## Reset về chế độ cấu hình
-
-Có thể dùng nút BOOT hoặc nút reset ngoài đã nối GPIO0:
-
-1. Nhấn nút liên tục.
-2. Thiết bị xóa cấu hình NVS.
-3. ESP32 khởi động lại và vào AP/captive portal Mode.
-
-## Thư viện
-
-Dự án dùng các thư viện được khai báo trong `platformio.ini`:
+PlatformIO sẽ tự động tải các thư viện cần thiết khi build:
 
 - ESP32-HUB75-MatrixPanel-DMA
-- Adafruit GFX
-- Adafruit BusIO
+- Adafruit GFX Library
 - FastLED
 - ArduinoJson
 - ESPAsyncWebServer
 - AsyncTCP
+- **RTC by Makuna** (cho DS1302)
+- **Adafruit AHTX0** (cho AHT10)
 
-## Cấu trúc thư mục
+### 4. Build Project
 
-```text
-ESP_Clock_Matrix/
-├── platformio.ini
-├── data/
-│   └── index.html
-├── src/
-│   ├── main.cpp
-│   ├── pins.h
-│   ├── display.cpp/h
-│   ├── config_manager.cpp/h
-│   ├── web_server.cpp/h
-│   ├── wifi_manager.cpp/h
-│   ├── rtc_manager.cpp/h
-│   ├── indoor_sensor.cpp/h
-│   ├── weather.cpp/h
-│   ├── lunar_calendar.cpp/h
-│   ├── reset_button.cpp/h
-│   ├── status_led.cpp/h
-│   └── vn_font.cpp/h
-├── LED_MATRIX_SETUP.md
-├── Bin files/
-└── README.md
+```bash
+pio run
 ```
 
-## Xử lý sự cố
+> [!NOTE]
+> Firmware ~1.8MB (do bảng font tiếng Việt) nên `platformio.ini` dùng partition
+> `board_build.partitions = huge_app.csv` (app 3MB + SPIFFS 896KB). Không xóa dòng này,
+> nếu không build sẽ báo `The program size ... is greater than maximum allowed`.
 
-### Matrix không sáng
+### 5. Upload Code Lên ESP32
 
-- Kiểm tra nguồn 5V và dòng tải.
-- Nối chung GND.
-- Kiểm tra từng chân HUB75, đặc biệt R2/G2/B2/A/B/C/D/CLK/LAT/OE.
-- Xác nhận không dùng nhầm chân GPIO cho board ESP32 khác.
+```bash
+# Upload code chương trình
+pio run --target upload
 
-### WiFi không kết nối
+# Upload filesystem (SPIFFS) - chứa file index.html
+pio run --target uploadfs
+```
 
-- Kiểm tra SSID/password.
-- Reset cấu hình bằng nút GPIO0.
-- Mở Serial Monitor ở tốc độ 115200 để xem log.
+> [!TIP]
+> Bạn cũng có thể sử dụng các script tiện lợi:
+>
+> ```bash
+> ./upload.sh    # Upload code
+> ./monitor.sh   # Mở Serial Monitor
+> ```
 
-### Nhiệt độ NTC sai
+### 6. Xem Serial Monitor
 
-- Kiểm tra mạch phân áp và thông số điện trở.
-- Kiểm tra `NTC_PIN 34`.
-- Điều chỉnh `NTC_SERIES_RESISTOR`, `NTC_NOMINAL_RESIST` và `NTC_BETA_COEFFICIENT` trong `src/pins.h`.
+```bash
+pio device monitor
+```
 
-### RTC không hoạt động
+## 🚀 Hướng Dẫn Sử Dụng
 
-- Kiểm tra SDA=15, SCL=32.
-- Kiểm tra điện áp 3.3V và GND.
-- Xác nhận module RX8025/R8025 có địa chỉ I2C `0x32`.
+### Lần Đầu Sử Dụng (Chưa Có Cấu Hình)
 
-### OTA báo lỗi hoặc không khởi động lại
+1. **Upload code lên ESP32** (xem phần Cài Đặt)
 
-- Chọn đúng file `.pio/build/esp32dev/firmware.bin`.
-- Không cắt nguồn trong khi ghi.
-- Với firmware lần đầu nạp partition mới, nạp qua USB.
-- Nếu giao diện web cũ, chạy `pio run --target uploadfs`.
+2. **ESP32 tự động khởi động ở AP Mode**:
+   - LED Matrix hiển thị:
+     ```
+     Conf WiFi:          (màu cam, cố định)
+     ESP32_Clock_xxxx    (màu trắng, nhấp nháy/cuộn ngang)
+     192.168.4.1         (màu cyan)
+     ```
+     Trong đó `xxxx` là 4 ký tự hex cuối của địa chỉ MAC (ví dụ `ESP32_Clock_E4F5`),
+     giúp nhiều bo ESP32 trong cùng khu vực không bị trùng tên AP.
 
-## Tác giả
-Huỳnh Ngọc Trọn — Mobile: [0963251086]
-Có tham khảo phát triển từ https://github.com/mvtcode/esp32- project/tree/clock của [Mạc Tân]— Mobile: [0964 335 688]
+3. **Kết nối WiFi từ điện thoại/máy tính**:
+   - Tên WiFi: `ESP32_Clock_xxxx` (xem trên LED Matrix hoặc Serial Monitor)
+   - Không cần mật khẩu
+
+   ![](connect-wifi.jpg)
+
+4. **Mở trình duyệt và truy cập**:
+
+   ```
+   http://192.168.4.1
+   ```
+
+5. **Cấu hình trên giao diện web**:
+   - Nhập **SSID** (tên WiFi nhà bạn)
+   - Nhập **Mật khẩu WiFi**
+   - Chọn **Thành phố** từ dropdown (tọa độ GPS sẽ tự động điền)
+   - Điều chỉnh **độ sáng màn hình** (10-100%)
+   - Cấu hình **chế độ ngủ** (tùy chọn):
+     - Bật/tắt chế độ ngủ
+     - Chọn giờ bắt đầu và kết thúc
+     - Chọn độ sáng khi ngủ (0-100%, 0 = tắt màn hình)
+   - Click **"Lưu cấu hình"**
+
+   ![](config.jpg)
+
+6. **ESP32 tự động khởi động lại**:
+   - Kết nối WiFi đã cấu hình
+   - Đồng bộ thời gian từ NTP
+   - Lấy dữ liệu thời tiết
+   - Hiển thị đồng hồ
+
+### Sử Dụng Bình Thường
+
+Sau khi đã cấu hình, ESP32 sẽ:
+
+- Tự động kết nối WiFi khi khởi động
+- Hiển thị đồng hồ với hiệu ứng gradient
+- Luân phiên hiển thị: Ngày/Tháng → Thời tiết → Âm lịch (mỗi 5 giây)
+- Tự động cập nhật thời tiết mỗi 10 phút
+- Tự động áp dụng chế độ ngủ theo giờ đã cấu hình
+
+### Reset Về Chế Độ Cấu Hình
+
+Nếu bạn muốn đổi WiFi hoặc cấu hình lại:
+
+1. **Nhấn nút BOOT** trên board ESP32 (GPIO 0)
+2. ESP32 sẽ:
+   - Xóa toàn bộ cấu hình đã lưu
+   - Khởi động lại
+   - Tự động chuyển sang AP Mode
+3. Làm lại các bước cấu hình như lần đầu
+
+> [!NOTE]
+> Nút BOOT là nút có sẵn trên board ESP32, thường được dùng để upload code. Nhấn một lần là đủ để kích hoạt reset.
+
+## 📂 Cấu Trúc Dự Án
+
+```
+esp32-project/
+├── platformio.ini           # Cấu hình PlatformIO & Libraries
+├── data/                    # Giao diện Web (SPIFFS)
+└── src/                     # Source code
+    ├── main.cpp             # Logic chính & Hiển thị
+    ├── display.cpp/h        # Khởi tạo LED Matrix & Vẽ Icons/Chữ VN
+    ├── wifi_manager.cpp/h   # Kết nối WiFi & Retry logic
+    ├── rtc_manager.cpp/h    # Quản lý DS1302 & Đồng bộ thời gian
+    ├── indoor_sensor.cpp/h  # Đọc AHT10 qua FreeRTOS Task
+    ├── weather.cpp/h        # Lấy thời tiết API qua FreeRTOS Task
+    ├── config_manager.cpp/h # Quản lý cấu hình NVS
+    ├── web_server.cpp/h     # Web server cấu hình
+    └── lunar_calendar.cpp/h # Tính toán âm lịch
+```
+
+## 🎨 Tùy Chỉnh
+
+### Thay Đổi Độ Sáng
+
+Sử dụng giao diện web để điều chỉnh độ sáng từ 10-100%.
+
+Hoặc trong `src/display.cpp`, dòng 34:
+
+```cpp
+dma_display->setBrightness8(50); // 0-255
+```
+
+### Thay Đổi Tốc Độ Gradient
+
+Trong `src/main.cpp`, dòng ~560:
+
+```cpp
+globalHue += 1; // Tăng giá trị này để gradient chạy nhanh hơn
+```
+
+### Thêm Thành Phố Mới
+
+Trong `data/index.html`, thêm vào mảng `cities`:
+
+```javascript
+const cities = [
+  { name: "Hà Nội", lat: 21.0285, lon: 105.8542 },
+  { name: "Thành phố mới", lat: xx.xxxx, lon: xxx.xxxx },
+  // ...
+];
+```
+
+### Thay Đổi Tên WiFi AP Mode
+
+Tên AP được tạo tự động trong `src/web_server.cpp` bởi hàm `getApSsid()`:
+
+```cpp
+return String("ESP32_Clock_") + suffix; // suffix = 4 ky tu hex cuoi cua MAC
+```
+
+Muốn đổi tiền tố (ví dụ `MyClock_`), sửa chuỗi `"ESP32_Clock_"` trong hàm này.
+
+### Thay Đổi Thời Gian Cập Nhật Thời Tiết
+
+Trong `src/main.cpp`, dòng 28:
+
+```cpp
+const unsigned long weatherUpdateInterval = 600000; // 10 phút (ms)
+```
+
+## 🔧 Troubleshooting
+
+### Build báo `MissingPackageManifestError`
+
+Thư mục thư viện trong `.pio/libdeps` bị lỗi (thiếu `library.json` / `library.properties`).
+Xóa thư viện lỗi rồi build lại để PlatformIO tải lại bản sạch:
+
+```powershell
+Remove-Item ".pio\libdeps\esp32dev\Adafruit GFX Library",".pio\libdeps\esp32dev\Adafruit BusIO" -Recurse -Force
+pio run
+```
+
+### LED Matrix không sáng
+
+- ✅ Kiểm tra nguồn 5V cho LED Matrix
+- ✅ Kiểm tra kết nối GND chung giữa ESP32 và LED Matrix
+- ✅ Kiểm tra cáp HUB75 cắm đúng hướng
+
+### Màu sắc hiển thị sai
+
+- ✅ Kiểm tra kết nối R1, G1, B1, R2, G2, B2
+- ✅ Thử thay đổi driver IC trong code (một số panel dùng FM6126A)
+
+### Không kết nối được WiFi AP Mode
+
+- ✅ Đảm bảo đã upload cả code và filesystem (`uploadfs`)
+- ✅ Kiểm tra Serial Monitor xem có thông báo lỗi
+- ✅ Reset ESP32 và thử lại
+
+### Không lưu được cấu hình
+
+- ✅ Kiểm tra kết nối mạng từ điện thoại đến ESP32
+- ✅ Xem Serial Monitor để debug
+- ✅ Đảm bảo đã nhập đúng SSID và password
+
+### Thời gian không chính xác
+
+- ✅ Kiểm tra kết nối WiFi
+- ✅ Đảm bảo ESP32 có thể truy cập internet để đồng bộ NTP
+- ✅ Kiểm tra múi giờ (GMT+7 cho Việt Nam)
+
+### Nút Reset không hoạt động
+
+- ✅ Sử dụng nút BOOT có sẵn trên board ESP32 (không cần nút ngoài)
+- ✅ Nhấn một lần rõ ràng (có debounce 1 giây)
+- ✅ Xem Serial Monitor để kiểm tra log reset
+
+### Chế độ ngủ không hoạt động
+
+- ✅ Kiểm tra Serial Monitor để xem log sleep mode debug
+- ✅ Đảm bảo đã enable chế độ ngủ trong web config
+- ✅ Kiểm tra giờ hiện tại có nằm trong khoảng thời gian ngủ không
+- ✅ Verify cấu hình đã được lưu vào NVS (xem log khi boot)
+
+## 📝 Lịch Sử Phiên Bản
+
+### v2.2.0 (2026-02-08)
+
+- ✨ **Điều chỉnh độ sáng qua Web**: Slider 10-100% để điều chỉnh độ sáng màn hình
+- ✨ **Chế độ ngủ thông minh**:
+  - Bật/tắt chế độ ngủ
+  - Cấu hình giờ ngủ và giờ thức (hỗ trợ qua đêm)
+  - Tùy chọn độ sáng khi ngủ hoặc tắt màn hình hoàn toàn (0%)
+- 🐛 Sửa lỗi brightness không được apply khi tắt sleep mode
+- 📊 Thêm logging chi tiết cho toàn bộ flow config (web → API → NVS → runtime)
+
+### v2.1.0 (2026-02-07)
+
+- ✨ Tích hợp cảm biến **AHT10** đo môi trường trong nhà.
+- ✨ Tích hợp module **DS1302 RTC** backup thời gian thực.
+- ✨ Chuyển sang kiến trúc **Multitasking (FreeRTOS)**: Fix hoàn toàn lỗi nháy màn hình.
+- 🎨 Thay đổi giao diện: Sử dụng biểu tượng **Tree (🌲)** và **Home (🏠)**.
+- 🎨 Tối ưu hiển thị số và dấu chấm thập phân.
+- ⚙️ Thêm timeout cho NTP sync để tránh treo máy khi khởi động.
+
+### v2.0.0 (2026-01-18)
+
+- ✨ Thêm chế độ AP Mode để cấu hình WiFi qua web
+- ✨ Thêm hiển thị thông tin thời tiết
+- ✨ Thêm hiển thị âm lịch
+- ✨ Thêm nút reset phần cứng
+- ✨ Lưu cấu hình vào NVS
+- 🎨 Cải thiện hiệu ứng gradient
+- 🎨 Thêm hiệu ứng chuyển động cho dấu hai chấm
+- 🐛 Sửa lỗi hiển thị chữ "CNhật" với ký tự đặc biệt
+
+### v1.0.0
+
+- 🎉 Phiên bản đầu tiên với chức năng đồng hồ cơ bản
+
+## 🤝 Đóng Góp
+
+Mọi đóng góp đều được chào đón! Hãy tạo Pull Request hoặc mở Issue nếu bạn có ý tưởng cải thiện.
+
+## 📄 License
+
+MIT License - Tự do sử dụng và chỉnh sửa cho mục đích cá nhân và thương mại.
+
+## 👨‍💻 Tác Giả
+
+**Power by [Mạc Tân](https://www.facebook.com/mvt.hp.star/)** | Mobile: [0964 335 688](tel:0964335688)
+
+---
+
+⭐ Nếu dự án này hữu ích, hãy cho một star trên GitHub!

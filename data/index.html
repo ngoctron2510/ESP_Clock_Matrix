@@ -1,0 +1,1370 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ESP32 Clock Config</title>
+    <style>
+      :root {
+        --p: #007bff;
+        --bg: #f4f4f9;
+        --txt: #333;
+      }
+
+      body {
+        font-family: sans-serif;
+        background: var(--bg);
+        color: var(--txt);
+        display: flex;
+        justify-content: center;
+        padding: 20px;
+        padding-bottom: 60px;
+        margin: 0;
+      }
+
+      .card {
+        background: #fff;
+        padding: 24px;
+        border-radius: 12px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        width: 100%;
+        max-width: 400px;
+      }
+
+      h2 {
+        margin-top: 0;
+        color: var(--p);
+        text-align: center;
+        font-size: 1.5rem;
+      }
+
+      .item {
+        margin-bottom: 15px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        font-size: 0.9rem;
+      }
+
+      input,
+      select {
+        width: 100%;
+        padding: 12px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        box-sizing: border-box;
+        font-size: 1rem;
+      }
+
+      input:disabled {
+        background: #f0f0f0;
+        cursor: not-allowed;
+      }
+
+      /* Range slider styling for proper alignment */
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        background: transparent;
+        cursor: pointer;
+        padding: 0;
+      }
+
+      /* Track styling */
+      input[type="range"]::-webkit-slider-runnable-track {
+        background: #ddd;
+        height: 8px;
+        border-radius: 4px;
+      }
+
+      input[type="range"]::-moz-range-track {
+        background: #ddd;
+        height: 8px;
+        border-radius: 4px;
+      }
+
+      /* Thumb styling */
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--p);
+        cursor: pointer;
+        margin-top: -6px; /* Center thumb on track */
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--p);
+        cursor: pointer;
+        border: none;
+      }
+
+      /* Focus state */
+      input[type="range"]:focus {
+        outline: none;
+      }
+
+      input[type="range"]:focus::-webkit-slider-thumb {
+        box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.3);
+      }
+
+      input[type="range"]:focus::-moz-range-thumb {
+        box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.3);
+      }
+
+      button {
+        width: 100%;
+        padding: 14px;
+        background: var(--p);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-size: 1.1rem;
+        cursor: pointer;
+        transition: 0.3s;
+        margin-top: 10px;
+      }
+
+      button:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+      }
+
+      button:hover:not(:disabled) {
+        background: #0056b3;
+      }
+
+      button.secondary {
+        background: #6c757d;
+      }
+
+      button.secondary:hover:not(:disabled) {
+        background: #545b62;
+      }
+
+      #msg {
+        margin-top: 15px;
+        padding: 10px;
+        border-radius: 6px;
+        text-align: center;
+        display: none;
+        font-size: 0.9rem;
+      }
+
+      .success {
+        background: #d4edda;
+        color: #155724;
+      }
+
+      .error {
+        background: #f8d7da;
+        color: #721c24;
+      }
+
+      .info {
+        background: #d1ecf1;
+        color: #0c5460;
+      }
+
+      footer {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        background: #fff;
+        text-align: center;
+        padding: 12px 0;
+        box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.1);
+        font-size: 0.9rem;
+        color: var(--txt);
+      }
+
+      footer a {
+        color: var(--p);
+        text-decoration: none;
+        font-weight: bold;
+      }
+
+      footer a:hover {
+        text-decoration: underline;
+      }
+
+      .wifi-list {
+        max-height: 200px;
+        overflow-y: auto;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        margin-bottom: 15px;
+      }
+
+      .wifi-item {
+        padding: 12px;
+        border-bottom: 1px solid #eee;
+        cursor: pointer;
+        transition: background 0.2s;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .wifi-item:last-child {
+        border-bottom: none;
+      }
+
+      .wifi-item:hover {
+        background: #f8f9fa;
+      }
+
+      .wifi-item.selected {
+        background: #e7f3ff;
+        border-left: 4px solid var(--p);
+      }
+
+      .wifi-info {
+        flex: 1;
+      }
+
+      .wifi-ssid {
+        font-weight: bold;
+        margin-bottom: 2px;
+      }
+
+      .wifi-signal {
+        font-size: 0.85rem;
+        color: #666;
+      }
+
+      .wifi-lock {
+        color: #666;
+        font-size: 1.2rem;
+      }
+
+      .spinner {
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid var(--p);
+        border-radius: 50%;
+        width: 20px;
+        height: 20px;
+        animation: spin 1s linear infinite;
+        display: inline-block;
+        margin-right: 8px;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="card">
+      <h2>Cấu Hình Hệ Thống</h2>
+
+      <!-- WiFi Current Status Banner -->
+      <div
+        id="wifiStatusBox"
+        style="
+          margin-bottom: 15px;
+          padding: 10px 12px;
+          border-radius: 6px;
+          background: #f1f5f9;
+          font-size: 13px;
+          color: #334155;
+        "
+      >
+        Đang tải thông tin thiết bị...
+      </div>
+
+      <div class="item">
+        <label>Tên WiFi đang lưu / chọn</label>
+        <input
+          type="text"
+          id="ssidInput"
+          placeholder="Chọn WiFi từ danh sách hoặc nhập tên WiFi"
+          oninput="selectedWiFi = { ssid: this.value.trim() }"
+        />
+      </div>
+
+      <div class="item">
+        <button id="scanBtn" class="secondary" onclick="scanWiFi()">
+          <span id="scanText">Quét WiFi</span>
+        </button>
+      </div>
+
+      <div id="wifiListContainer" class="hidden">
+        <div class="item">
+          <label>Chọn WiFi</label>
+          <div class="wifi-list" id="wifiList"></div>
+        </div>
+      </div>
+
+      <div class="item">
+        <label>Mật khẩu</label>
+        <input type="password" id="pw" placeholder="Mật khẩu WiFi" disabled />
+      </div>
+
+      <div class="item">
+        <label>Thành phố để lấy thời tiết</label>
+        <select id="city" onchange="updateCoords()"></select>
+      </div>
+
+      <div style="display: flex; gap: 10px; margin-bottom: 15px">
+        <div style="flex: 1">
+          <label>Vĩ độ (Lat)</label>
+          <input type="text" id="lat" readonly style="background: #eee" />
+        </div>
+        <div style="flex: 1">
+          <label>Kinh độ (Long)</label>
+          <input type="text" id="lon" readonly style="background: #eee" />
+        </div>
+      </div>
+
+      <!-- Brightness Control Section -->
+      <div class="item">
+        <label>Độ sáng màn hình</label>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <input
+            type="range"
+            id="brightness"
+            min="10"
+            max="100"
+            value="100"
+            style="flex: 1"
+            oninput="updateBrightnessLabel()"
+          />
+          <span
+            id="brightnessValue"
+            style="min-width: 45px; font-weight: bold; color: var(--p)"
+            >100%</span
+          >
+        </div>
+        <label style="font-weight:normal;margin-top:8px;display:block">
+          <input
+            type="checkbox"
+            id="autoBrightness"
+            style="width: auto; margin-right: 8px"
+          />
+          Tự động điều chỉnh độ sáng theo cảm biến ánh sáng (LDR)
+        </label>
+      </div>
+
+      <!-- Panel Size & Clock Font -->
+      <div class="item">
+        <label>Kích thước tấm LED Matrix</label>
+        <select id="panelSize">
+          <option value="0">64 x 32 (LED P5)</option>
+          <option value="1">128 x 64 (LED P2.5)</option>
+        </select>
+      </div>
+
+      <div class="item">
+        <label>Font chữ Giờ : Phút</label>
+        <select id="clockFont">
+          <option value="0">Font 1: 7-đoạn bo góc (Mặc định)</option>
+          <option value="1">Font 2: 7-đoạn góc vuông cổ điển</option>
+          <option value="2">Font 3: Khối vuông hiện đại</option>
+          <option value="3">Font 4: Nét thanh mảnh</option>
+          <option value="4">Font 5: Chấm bi LED (Dot Matrix)</option>
+          <option value="6">Font 7: 7-đoạn nét đứt Retro</option>
+        </select>
+        <div style="font-size: 12px; color: #64748b; margin-top: 4px">
+          Chọn kiểu 7-đoạn / LED ở trên, hoặc chọn <strong>Font tiếng Việt (IOT47)</strong>
+          ở cuối danh sách để hiển thị giờ : phút bằng font chữ tiếng Việt. Danh sách
+          chỉ gồm các font cao từ 16px trở lên (font nhỏ hơn đã được bỏ); font 16px
+          được phóng to gấp đôi, font lớn hơn hiển thị 1:1 trong ô số 11×19.
+        </div>
+      </div>
+
+      <div class="item">
+        <label>Hiệu ứng chuyển đổi thông tin (dòng dưới)</label>
+        <select id="row2Transition">
+          <option value="0">Không hiệu ứng (Chuyển trực tiếp)</option>
+          <option value="1">Trượt từ dưới lên (Mặc định)</option>
+          <option value="2">Trượt từ trên xuống</option>
+          <option value="3">Trượt từ phải sang trái</option>
+          <option value="4">Trượt từ trái sang phải</option>
+          <option value="5">Mờ dần (Fade in)</option>
+          <option value="6">Nhấp nháy (Blink)</option>
+          <option value="7">Nảy lò xo từ dưới lên</option>
+          <option value="8">Trượt chéo từ góc dưới-phải lên</option>
+          <option value="9">Quét mở từ trái sang phải (Wipe)</option>
+          <option value="10">Quét mở từ giữa ra hai bên</option>
+          <option value="11">Ngẫu nhiên (đổi hiệu ứng mỗi lần chuyển)</option>
+        </select>
+        <div style="font-size: 12px; color: #64748b; margin-top: 4px">
+          Áp dụng khi dòng dưới đổi thông tin (mỗi 5 giây). Chọn <strong>Ngẫu nhiên</strong>
+          để mỗi lần chuyển dùng một hiệu ứng khác nhau.
+        </div>
+      </div>
+
+      <div class="item">
+        <label>Tự động cập nhật giờ qua Internet (NTP → RTC)</label>
+        <select id="ntpSyncMinutes">
+          <option value="15">Mỗi 15 phút</option>
+          <option value="30">Mỗi 30 phút</option>
+          <option value="60" selected>Mỗi 1 giờ (Mặc định)</option>
+          <option value="120">Mỗi 2 giờ</option>
+          <option value="360">Mỗi 6 giờ</option>
+          <option value="720">Mỗi 12 giờ</option>
+          <option value="1440">Mỗi 24 giờ</option>
+          <option value="0">Tắt cập nhật định kỳ (chỉ dùng RTC)</option>
+        </select>
+      </div>
+
+      <!-- Show Seconds Toggle -->
+      <div class="item">
+        <label>
+          <input
+            type="checkbox"
+            id="showSeconds"
+            style="width: auto; margin-right: 8px"
+          />
+          Hiển thị giây (tắt = giờ:phút cỡ lớn căn giữa)
+        </label>
+      </div>
+
+      <!-- Display Info Options + Per-item Color Pickers + 10 Effects -->
+      <div class="item" style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0">
+        <label style="margin-bottom: 10px; display: block; color: var(--p)">Tùy chọn hiển thị, Màu chữ &amp; 11 Hiệu ứng riêng (có Ngẫu nhiên)</label>
+
+        <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+            <span style="font-size:14px;font-weight:bold">Giờ : Phút</span>
+            <input type="color" id="colorClock" value="#00ffff" style="width:44px;height:28px;padding:2px;cursor:pointer" />
+          </div>
+          <select id="effectClock" class="eff-sel" style="padding:6px;font-size:13px"></select>
+        </div>
+
+        <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+            <label style="font-weight:normal;margin:0">
+              <input type="checkbox" id="showWeekday" checked style="width: auto; margin-right: 6px" />
+              Thứ (VD: Thứ 5)
+            </label>
+            <input type="color" id="colorWeekday" value="#ffff00" style="width:44px;height:26px;padding:2px;cursor:pointer" />
+          </div>
+          <select id="effectWeekday" class="eff-sel" style="padding:6px;font-size:13px"></select>
+        </div>
+
+        <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+            <label style="font-weight:normal;margin:0">
+              <input type="checkbox" id="showSolarDate" checked style="width: auto; margin-right: 6px" />
+              Ngày/Tháng/Năm dương lịch
+            </label>
+            <input type="color" id="colorSolarDate" value="#00ff80" style="width:44px;height:26px;padding:2px;cursor:pointer" />
+          </div>
+          <select id="effectSolarDate" class="eff-sel" style="padding:6px;font-size:13px"></select>
+        </div>
+
+        <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+            <label style="font-weight:normal;margin:0">
+              <input type="checkbox" id="showOutdoorWeather" checked style="width: auto; margin-right: 6px" />
+              Thời tiết ngoài trời
+            </label>
+            <input type="color" id="colorOutdoorWeather" value="#00ffff" style="width:44px;height:26px;padding:2px;cursor:pointer" />
+          </div>
+          <select id="effectOutdoorWeather" class="eff-sel" style="padding:6px;font-size:13px"></select>
+        </div>
+
+        <div style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+            <label style="font-weight:normal;margin:0">
+              <input type="checkbox" id="showIndoorTemp" checked style="width: auto; margin-right: 6px" />
+              Nhiệt độ trong nhà
+            </label>
+            <input type="color" id="colorIndoorTemp" value="#ff8000" style="width:44px;height:26px;padding:2px;cursor:pointer" />
+          </div>
+          <select id="effectIndoorTemp" class="eff-sel" style="padding:6px;font-size:13px"></select>
+        </div>
+
+        <div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+            <label style="font-weight:normal;margin:0">
+              <input type="checkbox" id="showLunarDate" checked style="width: auto; margin-right: 6px" />
+              Âm lịch (AL: ngày/tháng)
+            </label>
+            <input type="color" id="colorLunarDate" value="#ffc800" style="width:44px;height:26px;padding:2px;cursor:pointer" />
+          </div>
+          <select id="lunarFormat" style="padding:6px;font-size:13px;margin-bottom:6px">
+            <option value="0">Hiển thị đầy đủ: "Âm lịch: ngày/tháng"</option>
+            <option value="1">Rút gọn: "ÂL: ngày/tháng"</option>
+          </select>
+          <select id="effectLunarDate" class="eff-sel" style="padding:6px;font-size:13px"></select>
+        </div>
+      </div>
+
+      <!-- Marquee Scrolling Text Section -->
+      <div class="item" style="background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <label style="margin:0;color:var(--p)">
+            <input type="checkbox" id="marqueeEnabled" style="width:auto;margin-right:6px" onchange="toggleMarqueeControls()" />
+            Chạy chữ từ phải qua trái
+          </label>
+          <input type="color" id="colorMarquee" value="#ff00ff" style="width:44px;height:26px;padding:2px;cursor:pointer" />
+        </div>
+        <div id="marqueeControls" style="display:none">
+          <input type="text" id="marqueeText" maxlength="120" placeholder="Nhập nội dung tiếng Việt có dấu để chạy chữ..." style="margin-bottom:8px" />
+          <label style="font-size:13px;font-weight:normal">Tốc độ chạy chữ: <strong id="marqueeSpeedVal">5</strong></label>
+          <input type="range" id="marqueeSpeed" min="1" max="10" value="5" oninput="document.getElementById('marqueeSpeedVal').textContent=this.value" style="margin-bottom:8px" />
+          <label style="font-size:13px;font-weight:normal">Font chữ chạy chữ (font tiếng Việt)</label>
+          <select id="marqueeFont" style="margin-bottom:8px"></select>
+          <select id="effectMarquee" class="eff-sel" style="padding:6px;font-size:13px"></select>
+        </div>
+      </div>
+
+      <!-- Sleep Mode Section -->
+      <div class="item">
+        <label>
+          <input
+            type="checkbox"
+            id="sleepEnabled"
+            onchange="toggleSleepControls()"
+            style="width: auto; margin-right: 8px"
+          />
+          Bật chế độ ngủ
+        </label>
+      </div>
+
+      <div id="sleepControls" style="display: none">
+        <div style="display: flex; gap: 10px; margin-bottom: 15px">
+          <div style="flex: 1">
+            <label>Giờ bắt đầu ngủ</label>
+            <input type="time" id="sleepStart" value="22:00" />
+          </div>
+          <div style="flex: 1">
+            <label>Giờ kết thúc ngủ</label>
+            <input type="time" id="sleepEnd" value="07:00" />
+          </div>
+        </div>
+
+        <div class="item">
+          <label>Độ sáng khi ngủ (0 = tắt màn hình)</label>
+          <div style="display: flex; align-items: center; gap: 10px">
+            <input
+              type="range"
+              id="sleepBrightness"
+              min="0"
+              max="100"
+              value="0"
+              style="flex: 1"
+              oninput="updateSleepBrightnessLabel()"
+            />
+            <span
+              id="sleepBrightnessValue"
+              style="min-width: 45px; font-weight: bold; color: var(--p)"
+              >Tắt</span
+            >
+          </div>
+        </div>
+      </div>
+
+      <button id="btn" onclick="sendData()">Lưu cấu hình</button>
+      <div id="msg"></div>
+    </div>
+
+    <script>
+      // Danh sách thành phố
+      const cities = [
+        { name: "Hà Nội", lat: 21.0285, lon: 105.8542 },
+        { name: "Vĩnh Hưng - HN", lat: 20.986104, lon: 105.876657 },
+        { name: "Hải Phòng", lat: 20.8449, lon: 106.6881 },
+        { name: "Thủy Nguyên", lat: 20.950479, lon: 106.653507 },
+        { name: "An Sơn - TN", lat: 20.992789, lon: 106.560116 },
+        { name: "Đà Nẵng", lat: 16.0544, lon: 108.2022 },
+        { name: "TP. Hồ Chí Minh", lat: 10.7626, lon: 106.6601 },
+        { name: "Cần Thơ", lat: 10.0333, lon: 105.7833 },
+        { name: "Tây Ninh", lat: 11.3100, lon: 106.0983 },
+        { name: "Điện Biên", lat: 21.3833, lon: 103.0167 },
+      ];
+
+      const citySelect = document.getElementById("city");
+      const latInp = document.getElementById("lat");
+      const lonInp = document.getElementById("lon");
+      const pwInp = document.getElementById("pw");
+
+      let selectedWiFi = null;
+      let wifiNetworks = [];
+      let savedSsid = "";
+      let hasSavedPassword = false;
+
+      const EFFECT_NAMES = [
+        "0: Màu tĩnh (theo màu đã chọn)",
+        "1: Cầu vồng ngang",
+        "2: Cầu vồng đồng bộ",
+        "3: Nhịp thở sáng tối",
+        "4: Lửa cháy (Đỏ - Cam - Vàng)",
+        "5: Biển xanh (Xanh dương - Cyan)",
+        "6: Rừng xanh (Xanh lá - Vàng)",
+        "7: Hoàng hôn Neon (Tím - Hồng - Cam)",
+        "8: Băng giá (Trắng - Xanh băng)",
+        "9: Tiệc tùng rực rỡ",
+        "10: Ngẫu nhiên (tự đổi hiệu ứng mỗi 8-15 giây)"
+      ];
+
+      function initEffectDropdowns() {
+        document.querySelectorAll(".eff-sel").forEach((sel) => {
+          sel.innerHTML = "";
+          EFFECT_NAMES.forEach((name, idx) => {
+            const o = document.createElement("option");
+            o.value = idx;
+            o.textContent = name;
+            sel.appendChild(o);
+          });
+        });
+      }
+
+      function toggleMarqueeControls() {
+        const en = document.getElementById("marqueeEnabled").checked;
+        document.getElementById("marqueeControls").style.display = en ? "block" : "none";
+      }
+
+      const DEFAULT_VN_FONT_NAME = "Ve8";
+      const DEFAULT_VN_FONT_INDEX = 27; // vi tri cua Ve8 trong danh sach font tieng Viet
+      const SMALL_FONT_MAX_HEIGHT = 16;
+      const CLOCK_FONT_MIN_HEIGHT = 16; // font nho hon 16px khong dung cho Gio:Phut
+      let savedClockVnFont = DEFAULT_VN_FONT_INDEX;
+
+      // Danh sach font du phong: [ten, chieu cao font (hang), chieu cao chu so]
+      // Dung khi mo file truc tiep (khong goi duoc /api/config). Khi co du lieu
+      // tu thiet bi thi danh sach cua thiet bi se thay the danh sach nay.
+      const FALLBACK_VN_FONTS = [
+        ["MakeFont_Font1", 14, 9],
+        ["Gothic", 12, 7],
+        ["Gothic8", 12, 7],
+        ["TimeNewRoMan10", 15, 9],
+        ["Verdana10", 16, 9],
+        ["_Verdana10", 16, 9],
+        ["Verdana8", 14, 8],
+        ["MsGoThic8", 12, 7],
+        ["MsGoThic9", 13, 9],
+        ["MsGoThic10", 15, 10],
+        ["Tahoma8", 14, 8],
+        ["MsGothic6", 10, 6],
+        ["MsPGothic7", 11, 6],
+        ["SimSun8", 12, 8],
+        ["Verdana9", 15, 9],
+        ["Verdana7", 13, 7],
+        ["TimeNewRoMan_9_space2", 14, 9],
+        ["Arial_hep", 15, 8],
+        ["SG", 11, 6],
+        ["SG8", 11, 6],
+        ["Po8", 15, 8],
+        ["Ta7", 11, 7],
+        ["Ta6", 10, 6],
+        ["He8", 14, 8],
+        ["SegoeUI", 14, 8],
+        ["Ve6", 10, 6],
+        ["Ve7", 10, 6],
+        ["Ve8", 13, 8],
+        ["times19", 27, 16],
+        ["arial19", 28, 17],
+        ["Ta19", 29, 18],
+        ["Se19", 32, 17],
+        ["Br19", 28, 16],
+        ["TimeNewRoMan12", 18, 11],
+        ["TimeNewRoMan11", 18, 10],
+        ["Verdana11", 18, 11],
+        ["_Verdana11", 18, 11],
+        ["TimeNewRomanx1", 25, 14],
+        ["TimeNewRomanx2", 23, 12],
+        ["Tahoma1", 22, 12],
+        ["F18", 31, 17],
+        ["F16", 31, 17],
+        ["TimeNewRoMan18", 26, 16],
+        ["Arial_Matrix", 20, 11],
+        ["Arial12", 20, 11],
+        ["Arial14", 23, 15],
+        ["Arial14B", 23, 14],
+        ["Aris12", 27, 12],
+        ["Aris8", 18, 9],
+        ["So12", 21, 11],
+        ["Po12", 21, 11],
+        ["So18", 32, 17],
+        ["So14", 25, 13],
+        ["So14B", 25, 13],
+        ["Po14B", 25, 13],
+        ["Po18", 32, 17],
+        ["Po18B", 32, 17],
+        ["He12", 21, 11],
+        ["He18", 32, 17],
+        ["Po24", 43, 22],
+        ["Po24B", 43, 22],
+        ["Neo18", 26, 18],
+        ["Li19", 29, 19],
+        ["Nes19", 33, 21],
+        ["Sis19", 29, 19],
+        ["Ro19", 28, 17],
+        ["h_to2", 33, 21],
+        ["h_to3", 33, 21],
+        ["Di19", 25, 17],
+        ["h_to1", 20, 12],
+      ];
+
+      function vnFontLabel(name, height, digitHeight) {
+        const isBigFont = height >= SMALL_FONT_MAX_HEIGHT;
+        let info = "";
+        if (isBigFont && digitHeight) {
+          info =
+            " (số cao " +
+            digitHeight +
+            "px" +
+            (digitHeight > 19 ? " - vượt ô 19px" : "") +
+            ")";
+        } else if (height) {
+          info = " (cao " + height + "px)";
+        }
+        return name + info + (name === DEFAULT_VN_FONT_NAME ? " - mặc định" : "");
+      }
+
+      // Them cac option font tieng Viet vao select.
+      // minHeight/maxHeight: loc theo chieu cao font (0 = khong gioi han)
+      // valuePrefix = "v" -> select font dong ho gio (v0..v67), "" -> chay chu (0..67)
+      function fillVnFontSelect(
+        sel, names, heights, digitHeights, minHeight, maxHeight, valuePrefix
+      ) {
+        if (!sel) return;
+        sel.querySelectorAll("optgroup.vn-group").forEach((g) => g.remove());
+        const groups = {};
+        names.forEach((name, idx) => {
+          const fontH =
+            Array.isArray(heights) && typeof heights[idx] === "number" ? heights[idx] : 0;
+          if (minHeight > 0 && fontH < minHeight) return;
+          if (maxHeight > 0 && fontH > maxHeight) return;
+          const groupLabel =
+            fontH >= SMALL_FONT_MAX_HEIGHT
+              ? "Font tiếng Việt cỡ lớn (≥ " + SMALL_FONT_MAX_HEIGHT + "px)"
+              : "Font tiếng Việt nhỏ (< " + SMALL_FONT_MAX_HEIGHT + "px)";
+          if (!groups[groupLabel]) {
+            groups[groupLabel] = document.createElement("optgroup");
+            groups[groupLabel].label = groupLabel;
+            groups[groupLabel].className = "vn-group";
+            sel.appendChild(groups[groupLabel]);
+          }
+          const o = document.createElement("option");
+          o.value = valuePrefix + idx;
+          o.textContent = vnFontLabel(
+            name,
+            fontH,
+            Array.isArray(digitHeights) ? digitHeights[idx] : 0
+          );
+          groups[groupLabel].appendChild(o);
+        });
+      }
+
+      // Do danh sach font tieng Viet vao select font dong ho + chay chu
+      function initVnFontDropdowns(names, heights, digitHeights) {
+        if (!Array.isArray(names) || names.length === 0) return false;
+        // Gio:Phut: bo cac font nho hon 16 hang
+        fillVnFontSelect(
+          document.getElementById("clockFont"),
+          names, heights, digitHeights, CLOCK_FONT_MIN_HEIGHT, 0, "v"
+        );
+        fillVnFontSelect(
+          document.getElementById("marqueeFont"),
+          names, heights, digitHeights, 0, SMALL_FONT_MAX_HEIGHT, ""
+        );
+        return true;
+      }
+
+      function initFallbackVnFonts() {
+        initVnFontDropdowns(
+          FALLBACK_VN_FONTS.map((f) => f[0]),
+          FALLBACK_VN_FONTS.map((f) => f[1]),
+          FALLBACK_VN_FONTS.map((f) => f[2])
+        );
+      }
+
+      function intToHexColor(val, fallback) {
+        if (typeof val !== "number") return fallback;
+        return "#" + val.toString(16).padStart(6, "0");
+      }
+
+      function hexColorToInt(hex) {
+        return parseInt(hex.replace("#", ""), 16) || 0;
+      }
+
+      function loadCurrentConfig() {
+        initEffectDropdowns();
+        initFallbackVnFonts();
+        const statusBox = document.getElementById("wifiStatusBox");
+        fetch("/api/config")
+          .then((r) => r.json())
+          .then((cfg) => {
+            savedSsid = cfg.ssid || "";
+            hasSavedPassword = !!cfg.hasPassword;
+
+            if (cfg.wifiConnected) {
+              statusBox.style.background = "#dcfce7";
+              statusBox.style.color = "#166534";
+              statusBox.innerHTML =
+                "<strong>Đã kết nối WiFi:</strong> " +
+                savedSsid +
+                " &nbsp;|&nbsp; <strong>IP:</strong> " +
+                cfg.wifiIp +
+                " (" +
+                cfg.wifiRssi +
+                " dBm)";
+            } else if (savedSsid) {
+              statusBox.style.background = "#fef3c7";
+              statusBox.style.color = "#92400e";
+              statusBox.innerHTML =
+                "<strong>WiFi đã lưu:</strong> " +
+                savedSsid +
+                " (chưa kết nối)";
+            } else {
+              statusBox.style.background = "#f1f5f9";
+              statusBox.style.color = "#475569";
+              statusBox.innerHTML = "Chưa cấu hình WiFi";
+            }
+
+            if (savedSsid) {
+              document.getElementById("ssidInput").value = savedSsid;
+              selectedWiFi = { ssid: savedSsid, encryption: "SAVED" };
+              pwInp.disabled = false;
+              pwInp.placeholder = hasSavedPassword
+                ? "Để trống để giữ nguyên mật khẩu cũ"
+                : "Nhập mật khẩu WiFi";
+            }
+
+            // Match saved coordinates to city dropdown
+            if (cfg.latitude && cfg.longitude) {
+              let bestIdx = -1;
+              let bestDiff = 0.05;
+              cities.forEach((c, i) => {
+                const diff =
+                  Math.abs(c.lat - cfg.latitude) +
+                  Math.abs(c.lon - cfg.longitude);
+                if (diff < bestDiff) {
+                  bestDiff = diff;
+                  bestIdx = i;
+                }
+              });
+              if (bestIdx >= 0) {
+                citySelect.value = bestIdx;
+              }
+              latInp.value = cfg.latitude;
+              lonInp.value = cfg.longitude;
+            }
+
+            if (typeof cfg.panelSize === "number") {
+              document.getElementById("panelSize").value = cfg.panelSize;
+            }
+            // Danh sach font tieng Viet: uu tien du lieu tu thiet bi
+            initVnFontDropdowns(cfg.vnFonts, cfg.vnFontHeights, cfg.vnFontDigitHeights);
+            if (typeof cfg.clockVnFont === "number") {
+              savedClockVnFont = cfg.clockVnFont;
+            }
+            if (typeof cfg.clockFont === "number") {
+              const cf = document.getElementById("clockFont");
+              // clockFont = 5: font tieng Viet IOT47 -> chon dung font trong nhom "v..."
+              cf.value =
+                cfg.clockFont === 5 ? "v" + savedClockVnFont : String(cfg.clockFont);
+              // Font da luu co the khong con trong danh sach (vd font < 16px da bi bo):
+              // chon font tieng Viet lon dau tien de khong bi doi sang font 7-doan
+              if (cf.selectedIndex < 0 && cfg.clockFont === 5) {
+                const firstVn = Array.from(cf.options).find(
+                  (o) => o.value.charAt(0) === "v"
+                );
+                if (firstVn) cf.value = firstVn.value;
+              }
+              if (cf.selectedIndex < 0) cf.value = String(cfg.clockFont);
+            }
+            if (typeof cfg.marqueeFont === "number") {
+              document.getElementById("marqueeFont").value = cfg.marqueeFont;
+            }
+            if (typeof cfg.row2Transition === "number") {
+              document.getElementById("row2Transition").value = cfg.row2Transition;
+            }
+            if (typeof cfg.ntpSyncMinutes === "number") {
+              document.getElementById("ntpSyncMinutes").value = cfg.ntpSyncMinutes;
+            }
+            if (typeof cfg.brightness === "number") {
+              document.getElementById("brightness").value = cfg.brightness;
+              updateBrightnessLabel();
+            }
+            document.getElementById("autoBrightness").checked = !!cfg.autoBrightness;
+            document.getElementById("showSeconds").checked = !!cfg.showSeconds;
+            document.getElementById("showWeekday").checked =
+              cfg.showWeekday !== false;
+            document.getElementById("showSolarDate").checked =
+              cfg.showSolarDate !== false;
+            document.getElementById("showOutdoorWeather").checked =
+              cfg.showOutdoorWeather !== false;
+            document.getElementById("showIndoorTemp").checked =
+              cfg.showIndoorTemp !== false;
+            document.getElementById("showLunarDate").checked =
+              cfg.showLunarDate !== false;
+            if (typeof cfg.lunarFormat === "number") {
+              document.getElementById("lunarFormat").value = cfg.lunarFormat;
+            }
+
+            document.getElementById("marqueeEnabled").checked = !!cfg.marqueeEnabled;
+            document.getElementById("marqueeText").value = cfg.marqueeText || "";
+            if (typeof cfg.marqueeSpeed === "number") {
+              document.getElementById("marqueeSpeed").value = cfg.marqueeSpeed;
+              document.getElementById("marqueeSpeedVal").textContent = cfg.marqueeSpeed;
+            }
+            toggleMarqueeControls();
+
+            document.getElementById("colorClock").value = intToHexColor(cfg.colorClock, "#00ffff");
+            document.getElementById("colorWeekday").value = intToHexColor(cfg.colorWeekday, "#ffff00");
+            document.getElementById("colorSolarDate").value = intToHexColor(cfg.colorSolarDate, "#00ff80");
+            document.getElementById("colorOutdoorWeather").value = intToHexColor(cfg.colorOutdoorWeather, "#00ffff");
+            document.getElementById("colorIndoorTemp").value = intToHexColor(cfg.colorIndoorTemp, "#ff8000");
+            document.getElementById("colorLunarDate").value = intToHexColor(cfg.colorLunarDate, "#ffc800");
+            document.getElementById("colorMarquee").value = intToHexColor(cfg.colorMarquee, "#ff00ff");
+
+            document.getElementById("effectClock").value = cfg.effectClock || 0;
+            document.getElementById("effectWeekday").value = cfg.effectWeekday || 0;
+            document.getElementById("effectSolarDate").value = cfg.effectSolarDate || 0;
+            document.getElementById("effectOutdoorWeather").value = cfg.effectOutdoorWeather || 0;
+            document.getElementById("effectIndoorTemp").value = cfg.effectIndoorTemp || 0;
+            document.getElementById("effectLunarDate").value = cfg.effectLunarDate || 0;
+            document.getElementById("effectMarquee").value = (typeof cfg.effectMarquee === "number") ? cfg.effectMarquee : 1;
+
+            document.getElementById("sleepEnabled").checked =
+              !!cfg.sleepEnabled;
+            toggleSleepControls();
+            if (typeof cfg.sleepStartMinute === "number") {
+              document.getElementById("sleepStart").value = minutesToTime(
+                cfg.sleepStartMinute
+              );
+            }
+            if (typeof cfg.sleepEndMinute === "number") {
+              document.getElementById("sleepEnd").value = minutesToTime(
+                cfg.sleepEndMinute
+              );
+            }
+            if (typeof cfg.sleepBrightness === "number") {
+              document.getElementById("sleepBrightness").value =
+                cfg.sleepBrightness;
+              updateSleepBrightnessLabel();
+            }
+          })
+          .catch(() => {
+            statusBox.innerHTML = "Không tải được cấu hình hiện tại.";
+          });
+      }
+
+      window.addEventListener("DOMContentLoaded", loadCurrentConfig);
+
+      // Khởi tạo dropdown thành phố
+      cities.forEach((c, index) => {
+        let opt = document.createElement("option");
+        opt.value = index;
+        opt.innerHTML = c.name;
+        citySelect.appendChild(opt);
+      });
+
+      function updateCoords() {
+        const c = cities[citySelect.value];
+        latInp.value = c.lat;
+        lonInp.value = c.lon;
+      }
+
+      // Chạy lần đầu để set giá trị mặc định
+      updateCoords();
+
+      // Helper functions for brightness and sleep mode
+      function updateBrightnessLabel() {
+          const brightness = document.getElementById('brightness').value;
+          document.getElementById('brightnessValue').textContent = brightness + '%';
+      }
+
+      function updateSleepBrightnessLabel() {
+          const sleepBrightness = document.getElementById('sleepBrightness').value;
+          const label = document.getElementById('sleepBrightnessValue');
+          if (sleepBrightness == 0) {
+              label.textContent = 'Tắt';
+          } else {
+              label.textContent = sleepBrightness + '%';
+          }
+      }
+
+      function toggleSleepControls() {
+          const enabled = document.getElementById('sleepEnabled').checked;
+          const controls = document.getElementById('sleepControls');
+          controls.style.display = enabled ? 'block' : 'none';
+      }
+
+      function timeToMinutes(timeStr) {
+          const parts = timeStr.split(':');
+          return parseInt(parts[0]) * 60 + parseInt(parts[1]);
+      }
+
+      function minutesToTime(minutes) {
+          const hours = Math.floor(minutes / 60);
+          const mins = minutes % 60;
+          return String(hours).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
+      }
+
+      function getSignalStrength(rssi) {
+        if (rssi >= -50) return "Tuyệt vời";
+        if (rssi >= -60) return "Tốt";
+        if (rssi >= -70) return "Khá";
+        return "Yếu";
+      }
+
+      function scanWiFi() {
+        const scanBtn = document.getElementById("scanBtn");
+        const scanText = document.getElementById("scanText");
+        const msg = document.getElementById("msg");
+
+        scanBtn.disabled = true;
+        scanText.innerHTML = '<span class="spinner"></span>Đang quét...';
+        msg.style.display = "none";
+
+        // Step 1: Start the scan
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", "/api/wifi/start", true);
+
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status === 200) {
+              const data = JSON.parse(xhr.responseText);
+              if (
+                data.status === "started" ||
+                data.status === "already_scanning"
+              ) {
+                // Step 2: Poll for results
+                pollScanResults();
+              } else {
+                scanBtn.disabled = false;
+                scanText.innerHTML = "Quét WiFi";
+                msg.innerHTML = "Lỗi: " + (data.message || "Unknown error");
+                msg.className = "error";
+                msg.style.display = "block";
+              }
+            } else {
+              scanBtn.disabled = false;
+              scanText.innerHTML = "Quét WiFi";
+              msg.innerHTML = "Lỗi khi bắt đầu quét: " + xhr.status;
+              msg.className = "error";
+              msg.style.display = "block";
+            }
+          }
+        };
+
+        xhr.send();
+      }
+
+      function pollScanResults() {
+        const scanBtn = document.getElementById("scanBtn");
+        const scanText = document.getElementById("scanText");
+        const msg = document.getElementById("msg");
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", "/api/wifi/results", true);
+
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status === 200) {
+              const data = JSON.parse(xhr.responseText);
+
+              if (data.status === "scanning") {
+                // Still scanning, poll again in 1 second
+                setTimeout(pollScanResults, 1000);
+              } else if (data.status === "complete") {
+                // Scan complete!
+                scanBtn.disabled = false;
+                scanText.innerHTML = "Quét WiFi";
+                wifiNetworks = data.networks || [];
+                displayWiFiList(wifiNetworks);
+              } else if (data.status === "not_started") {
+                // Shouldn't happen, but handle it
+                scanBtn.disabled = false;
+                scanText.innerHTML = "Quét WiFi";
+                msg.innerHTML = "Chưa bắt đầu quét";
+                msg.className = "error";
+                msg.style.display = "block";
+              } else {
+                // Unknown status
+                scanBtn.disabled = false;
+                scanText.innerHTML = "Quét WiFi";
+                msg.innerHTML = "Lỗi: " + (data.message || "Unknown status");
+                msg.className = "error";
+                msg.style.display = "block";
+              }
+            } else {
+              scanBtn.disabled = false;
+              scanText.innerHTML = "Quét WiFi";
+              msg.innerHTML = "Lỗi khi lấy kết quả: " + xhr.status;
+              msg.className = "error";
+              msg.style.display = "block";
+            }
+          }
+        };
+
+        xhr.send();
+      }
+
+      function displayWiFiList(networks) {
+        const wifiList = document.getElementById("wifiList");
+        const wifiListContainer = document.getElementById("wifiListContainer");
+
+        wifiList.innerHTML = "";
+
+        if (networks.length === 0) {
+          wifiList.innerHTML =
+            '<div style="padding:12px; text-align:center; color:#999;">Không tìm thấy WiFi nào</div>';
+          wifiListContainer.classList.remove("hidden");
+          return;
+        }
+
+        networks.forEach((network, index) => {
+          const item = document.createElement("div");
+          item.className = "wifi-item";
+          item.onclick = () => selectWiFi(index);
+
+          const info = document.createElement("div");
+          info.className = "wifi-info";
+
+          const ssid = document.createElement("div");
+          ssid.className = "wifi-ssid";
+          ssid.textContent = network.ssid;
+
+          const signal = document.createElement("div");
+          signal.className = "wifi-signal";
+          signal.textContent = `${getSignalStrength(network.rssi)} (${network.rssi} dBm)`;
+
+          info.appendChild(ssid);
+          info.appendChild(signal);
+          item.appendChild(info);
+
+          if (network.encryption !== "OPEN") {
+            const lock = document.createElement("div");
+            lock.className = "wifi-lock";
+            lock.innerHTML = "🔒";
+            item.appendChild(lock);
+          }
+
+          wifiList.appendChild(item);
+        });
+
+        wifiListContainer.classList.remove("hidden");
+      }
+
+      function selectWiFi(index) {
+        selectedWiFi = wifiNetworks[index];
+        document.getElementById("ssidInput").value = selectedWiFi.ssid;
+
+        // Update UI
+        const items = document.querySelectorAll(".wifi-item");
+        items.forEach((item, i) => {
+          if (i === index) {
+            item.classList.add("selected");
+          } else {
+            item.classList.remove("selected");
+          }
+        });
+
+        // Enable/disable password field based on encryption
+        if (selectedWiFi.encryption === "OPEN") {
+          pwInp.disabled = true;
+          pwInp.value = "";
+          pwInp.placeholder = "WiFi không yêu cầu mật khẩu";
+        } else {
+          pwInp.disabled = false;
+          pwInp.placeholder = "Nhập mật khẩu WiFi";
+          pwInp.focus();
+        }
+      }
+
+      function sendData() {
+        const btn = document.getElementById("btn");
+        const msg = document.getElementById("msg");
+
+        // Validation
+        const ssidVal = document.getElementById("ssidInput").value.trim();
+        if (ssidVal) {
+          if (!selectedWiFi || selectedWiFi.ssid !== ssidVal) {
+            selectedWiFi = { ssid: ssidVal, encryption: "ENCRYPTED" };
+          }
+        }
+        if (!selectedWiFi || !selectedWiFi.ssid) {
+          msg.innerHTML = "Vui lòng chọn hoặc nhập tên WiFi";
+          msg.className = "error";
+          msg.style.display = "block";
+          return;
+        }
+
+        const password = pwInp.value;
+
+        // Validate password only when changing to a new encrypted WiFi
+        const keepingSaved =
+          selectedWiFi.ssid === savedSsid && hasSavedPassword;
+        if (selectedWiFi.encryption !== "OPEN") {
+          if (!keepingSaved && !password) {
+            msg.innerHTML = "Vui lòng nhập mật khẩu WiFi";
+            msg.className = "error";
+            msg.style.display = "block";
+            pwInp.focus();
+            return;
+          }
+
+          if (password && password.length < 8) {
+            msg.innerHTML = "Mật khẩu phải có ít nhất 8 ký tự";
+            msg.className = "error";
+            msg.style.display = "block";
+            pwInp.focus();
+            return;
+          }
+        }
+
+        // Validate coordinates
+        const latitude = parseFloat(latInp.value);
+        const longitude = parseFloat(lonInp.value);
+
+        if (isNaN(latitude) || isNaN(longitude)) {
+          msg.innerHTML = "Tọa độ không hợp lệ";
+          msg.className = 'error';
+          msg.style.display = 'block';
+          return;
+        }
+
+        // Get brightness value
+        const brightness = parseInt(document.getElementById('brightness').value);
+        const autoBrightness = document.getElementById('autoBrightness').checked;
+        if (brightness < 10 || brightness > 100) {
+          msg.innerHTML = "Độ sáng phải từ 10% đến 100%";
+          msg.className = 'error';
+          msg.style.display = 'block';
+          return;
+        }
+
+        // Get sleep mode settings
+        const panelSize = parseInt(document.getElementById('panelSize').value);
+        const clockFontSel = document.getElementById('clockFont').value;
+        let clockFont;
+        let clockVnFont = savedClockVnFont;
+        if (clockFontSel.charAt(0) === 'v') {
+          // Font tieng Viet IOT47: clockFont = 5, clockVnFont = chi so font
+          clockFont = 5;
+          const vnIdx = parseInt(clockFontSel.substring(1), 10);
+          if (!isNaN(vnIdx)) {
+            clockVnFont = vnIdx;
+            savedClockVnFont = vnIdx;
+          }
+        } else {
+          clockFont = parseInt(clockFontSel, 10) || 0;
+        }
+        const row2Transition = parseInt(document.getElementById('row2Transition').value);
+        const ntpSyncMinutes = parseInt(document.getElementById('ntpSyncMinutes').value);
+        const showSeconds = document.getElementById('showSeconds').checked;
+        const showWeekday = document.getElementById('showWeekday').checked;
+        const showSolarDate = document.getElementById('showSolarDate').checked;
+        const showOutdoorWeather = document.getElementById('showOutdoorWeather').checked;
+        const showIndoorTemp = document.getElementById('showIndoorTemp').checked;
+        const showLunarDate = document.getElementById('showLunarDate').checked;
+        const lunarFormat = parseInt(document.getElementById('lunarFormat').value, 10) || 0;
+        const marqueeEnabled = document.getElementById('marqueeEnabled').checked;
+        const marqueeText = document.getElementById('marqueeText').value;
+        const marqueeSpeed = parseInt(document.getElementById('marqueeSpeed').value);
+        const marqueeFont = parseInt(document.getElementById('marqueeFont').value, 10) || 0;
+        const sleepEnabled = document.getElementById('sleepEnabled').checked;
+        const sleepStartMinute = timeToMinutes(document.getElementById('sleepStart').value);
+        const sleepEndMinute = timeToMinutes(document.getElementById('sleepEnd').value);
+        const sleepBrightness = parseInt(document.getElementById('sleepBrightness').value);
+
+        if (sleepBrightness < 0 || sleepBrightness > 100) {
+          msg.innerHTML = "Độ sáng khi ngủ phải từ 0% đến 100%";
+          msg.className = 'error';
+          msg.style.display = 'block';
+          return;
+        }
+
+        const payload = {
+          ssid: selectedWiFi.ssid,
+          password: password,
+          latitude: latitude,
+          longitude: longitude,
+          panelSize: panelSize,
+          clockFont: clockFont,
+          clockVnFont: clockVnFont,
+          row2Transition: row2Transition,
+          ntpSyncMinutes: ntpSyncMinutes,
+          brightness: brightness,
+          autoBrightness: autoBrightness,
+          showSeconds: showSeconds,
+          showWeekday: showWeekday,
+          showSolarDate: showSolarDate,
+          showOutdoorWeather: showOutdoorWeather,
+          showIndoorTemp: showIndoorTemp,
+          showLunarDate: showLunarDate,
+          lunarFormat: lunarFormat,
+          marqueeEnabled: marqueeEnabled,
+          marqueeText: marqueeText,
+          marqueeSpeed: marqueeSpeed,
+          marqueeFont: marqueeFont,
+          colorClock: hexColorToInt(document.getElementById('colorClock').value),
+          colorWeekday: hexColorToInt(document.getElementById('colorWeekday').value),
+          colorSolarDate: hexColorToInt(document.getElementById('colorSolarDate').value),
+          colorOutdoorWeather: hexColorToInt(document.getElementById('colorOutdoorWeather').value),
+          colorIndoorTemp: hexColorToInt(document.getElementById('colorIndoorTemp').value),
+          colorLunarDate: hexColorToInt(document.getElementById('colorLunarDate').value),
+          colorMarquee: hexColorToInt(document.getElementById('colorMarquee').value),
+          effectClock: parseInt(document.getElementById('effectClock').value),
+          effectWeekday: parseInt(document.getElementById('effectWeekday').value),
+          effectSolarDate: parseInt(document.getElementById('effectSolarDate').value),
+          effectOutdoorWeather: parseInt(document.getElementById('effectOutdoorWeather').value),
+          effectIndoorTemp: parseInt(document.getElementById('effectIndoorTemp').value),
+          effectLunarDate: parseInt(document.getElementById('effectLunarDate').value),
+          effectMarquee: parseInt(document.getElementById('effectMarquee').value),
+          sleepEnabled: sleepEnabled,
+          sleepStartMinute: sleepStartMinute,
+          sleepEndMinute: sleepEndMinute,
+          sleepBrightness: sleepBrightness
+        };
+
+        btn.disabled = true;
+        msg.style.display = "block";
+        msg.innerHTML = '<span class="spinner"></span>Đang gửi dữ liệu...';
+        msg.className = "info";
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/save", true);
+        xhr.setRequestHeader("Content-Type", "application/json");
+
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status === 200) {
+              msg.innerHTML = "Lưu thành công! Thiết bị đang khởi động lại...";
+              msg.className = "success";
+            } else {
+              msg.innerHTML = "Lỗi: " + xhr.status;
+              msg.className = "error";
+              btn.disabled = false;
+            }
+          }
+        };
+
+        xhr.send(JSON.stringify(payload));
+      }
+    </script>
+
+    <footer>
+      Power by <strong>Huỳnh Ngọc Trọn</strong> | Mobile:
+      <a href="tel:0963251086">0963251086</a>
+    </footer>
+  </body>
+</html>
