@@ -586,8 +586,18 @@ void loop() {
       static int prevDigits[4] = {-1, -1, -1, -1};
       static int oldDigits[4]  = {0, 0, 0, 0};
       static unsigned long digitAnimStart[4] = {0, 0, 0, 0};
-      const int16_t digitX[4] = {(int16_t)(4 * sc), (int16_t)(17 * sc), (int16_t)(36 * sc), (int16_t)(49 * sc)};
-      const int16_t colorOff[4] = {0, 13, 32, 45};
+      // Tuy chon kich thuoc font Gio:Phut: 19px (o 11x19) hoac 21px (o 13x21)
+      const bool isSize19 = (deviceConfig.clockFontSize == 19);
+      const uint8_t cellW = isSize19 ? 11 : CLOCK_CELL_W;
+      const uint8_t cellH = isSize19 ? 19 : CLOCK_CELL_H;
+      const int16_t baseY = isSize19 ? (int16_t)(1 * sc) : 0;
+      const int16_t dropDist = (int16_t)(isSize19 ? (20 * sc) : (CLOCK_CELL_H * sc));
+      const int16_t digitX19[4] = {(int16_t)(4 * sc), (int16_t)(17 * sc), (int16_t)(36 * sc), (int16_t)(49 * sc)};
+      const int16_t digitX21[4] = {(int16_t)(2 * sc), (int16_t)(16 * sc), (int16_t)(35 * sc), (int16_t)(49 * sc)};
+      const int16_t *digitX = isSize19 ? digitX19 : digitX21;
+      const int16_t colorOff19[4] = {0, 13, 32, 45};
+      const int16_t colorOff21[4] = {0, 14, 33, 47};
+      const int16_t *colorOff = isSize19 ? colorOff19 : colorOff21;
       const unsigned long DIGIT_ANIM_MS = 350;
 
       for (int d = 0; d < 4; d++) {
@@ -604,20 +614,20 @@ void loop() {
         unsigned long elapsed = millis() - digitAnimStart[d];
         if (digitAnimStart[d] > 0 && elapsed < DIGIT_ANIM_MS) {
           float p = (float)elapsed / (float)DIGIT_ANIM_MS;
-          int16_t dropDist = 20 * sc;
           int16_t shiftY = (int16_t)(p * dropDist);
-          drawClockDigit(digitX[d], 1 * sc + shiftY, oldDigits[d], deviceConfig.clockFont, sc, col,
-                         deviceConfig.clockVnFont);
-          drawClockDigit(digitX[d], 1 * sc - dropDist + shiftY, curDigits[d], deviceConfig.clockFont, sc, col,
-                         deviceConfig.clockVnFont);
+          drawClockDigit(digitX[d], baseY + shiftY, oldDigits[d], deviceConfig.clockFont, sc, col,
+                         deviceConfig.clockVnFont, cellW, cellH);
+          drawClockDigit(digitX[d], baseY - dropDist + shiftY, curDigits[d], deviceConfig.clockFont, sc, col,
+                         deviceConfig.clockVnFont, cellW, cellH);
         } else {
-          drawClockDigit(digitX[d], 1 * sc, curDigits[d], deviceConfig.clockFont, sc, col,
-                         deviceConfig.clockVnFont);
+          drawClockDigit(digitX[d], baseY, curDigits[d], deviceConfig.clockFont, sc, col,
+                         deviceConfig.clockVnFont, cellW, cellH);
         }
       }
 
+      // Dau hai cham can giua theo chieu cao chu so (19px hoac 21px)
       int currentTopY = (5 + (int)(offset * 4)) * sc;
-      int currentBottomY = (13 - (int)(offset * 4)) * sc;
+      int currentBottomY = ((isSize19 ? 13 : 14) - (int)(offset * 4)) * sc;
       uint16_t colonColor = getEffectColor(deviceConfig.effectClock, deviceConfig.colorClock, 27);
       dma_display->fillRect(31 * sc, currentTopY, 2 * sc, 2 * sc, colonColor);
       dma_display->fillRect(31 * sc, currentBottomY, 2 * sc, 2 * sc, colonColor);

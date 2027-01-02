@@ -1,4 +1,4 @@
-#include "display.h"
+﻿#include "display.h"
 #include "pins.h"
 #include "vn_font.h"
 #include <FastLED.h>
@@ -101,7 +101,7 @@ uint16_t hsvToRgb565(uint8_t hue, uint8_t sat, uint8_t val) {
   return dma_display->color565(rgb.r, rgb.g, rgb.b);
 }
 
-// Draw custom Vietnamese character "Thứ" (15x8 base)
+// Draw custom Vietnamese character "Thá»©" (15x8 base)
 void drawThu(int16_t x, int16_t y, uint16_t color, uint8_t scale) {
   drawHLineScaled(x, y, 5, scale, color);
   drawVLineScaled(x + 2 * scale, y, 7, scale, color);
@@ -122,7 +122,7 @@ void drawThu(int16_t x, int16_t y, uint16_t color, uint8_t scale) {
   plotPx(x + 13 * scale, y, scale, color);
 }
 
-// Draw custom Vietnamese character "ậ" (6x9 base)
+// Draw custom Vietnamese character "áº­" (6x9 base)
 void drawACircumflexDotBelow(int16_t x, int16_t y, uint16_t color, uint8_t scale) {
   plotPx(x + 2 * scale, y, scale, color);
   plotPx(x + 1 * scale, y + 1 * scale, scale, color);
@@ -186,107 +186,126 @@ void setDisplayBrightness(uint8_t brightness) {
   dma_display->setBrightness8(value);
 }
 
-// 5x7 dot-matrix patterns for Font 4 (LED Dot Matrix)
-static const uint8_t DOT_FONT_5X7[10][7] = {
-  {0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110}, // 0
-  {0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110}, // 1
-  {0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111}, // 2
-  {0b11111, 0b00010, 0b00100, 0b00110, 0b00001, 0b10001, 0b01110}, // 3
-  {0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010}, // 4
-  {0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110}, // 5
-  {0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110}, // 6
-  {0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000}, // 7
-  {0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110}, // 8
-  {0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100}  // 9
+// -----------------------------------------------------------------------------
+// Ve chu so dong ho Gio:Phut.
+// Cac kieu 7-doan duoc thiet ke tren luoi 11x19 roi gian ra o cellW x cellH
+// (don vi man 64x32, nhan them `scale` cho 128x64). Font tieng Viet duoc
+// phong/thu (nearest neighbour) sao cho chu so cao dung cellH.
+// -----------------------------------------------------------------------------
+
+// Ve 1 hinh chu nhat trong luoi thiet ke 11x19, gian ra o dich (x, y, W, H)
+static void clockRect(int16_t x, int16_t y, int16_t W, int16_t H, int16_t ax, int16_t ay, int16_t aw,
+                      int16_t ah, uint16_t color) {
+  int16_t x0 = x + (ax * W + 5) / 11;
+  int16_t x1 = x + ((ax + aw) * W + 5) / 11;
+  int16_t y0 = y + (ay * H + 9) / 19;
+  int16_t y1 = y + ((ay + ah) * H + 9) / 19;
+  if (x1 > x0 && y1 > y0) dma_display->fillRect(x0, y0, x1 - x0, y1 - y0, color);
+}
+
+// Thong so chu so 0..9 cua 1 font tieng Viet (cache theo chi so font)
+struct VnDigitMetrics {
+  uint8_t font;
+  uint8_t maxW;
+  uint8_t top;     // hang tren cung cua cac chu so
+  uint8_t height;  // chieu cao chung cua cac chu so
 };
 
-// Draw 11x19 clock digit (scaled by `scale`) in 7 selectable font styles
+static const VnDigitMetrics &vnDigitMetrics(uint8_t vnFontId) {
+  static VnDigitMetrics m = {0xFF, 0, 0, 0};
+  if (m.font == vnFontId) return m;
+  uint8_t maxW = 1, top = 255, bottom = 0;
+  for (uint8_t d = 0; d < 10; d++) {
+    uint8_t idx = (uint8_t)('0' + d);
+    uint8_t gw = vnFontGetCharWidthAt(vnFontId, idx);
+    uint8_t gh = vnFontGetCharHeightAt(vnFontId, idx);
+    uint8_t gt = vnFontGetCharTopAt(vnFontId, idx);
+    if (gw > maxW) maxW = gw;
+    if (gh == 0) continue;
+    if (gt < top) top = gt;
+    if (gt + gh > bottom) bottom = gt + gh;
+  }
+  if (top == 255) { top = 0; bottom = 1; }
+  m.font = vnFontId;
+  m.maxW = maxW;
+  m.top = top;
+  m.height = bottom - top;
+  return m;
+}
+
 void drawClockDigit(int16_t x, int16_t y, uint8_t digit, uint8_t fontId, uint8_t scale, uint16_t color,
-                    uint8_t vnFontId) {
+                    uint8_t vnFontId, uint8_t cellW, uint8_t cellH) {
   static const uint8_t segMap[10] = {
     0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110,
     0b1101101, 0b1111101, 0b0000111, 0b1111111, 0b1101111
   };
+  // Hinh chu nhat cua 7 doan (a..g) trong luoi 11x19: {x, y, w, h}
+  static const int8_t SEG_ROUND[7][4] = {   // Font 1: 7-doan bo goc (3px)
+    {1, 0, 9, 3}, {8, 1, 3, 8}, {8, 10, 3, 8}, {1, 16, 9, 3}, {0, 10, 3, 8}, {0, 1, 3, 8}, {1, 8, 9, 3}};
+  static const int8_t SEG_SQUARE[7][4] = {  // Font 2: 7-doan goc vuong (3px)
+    {0, 0, 11, 3}, {8, 0, 3, 10}, {8, 9, 3, 10}, {0, 16, 11, 3}, {0, 9, 3, 10}, {0, 0, 3, 10}, {0, 8, 11, 3}};
+  static const int8_t SEG_BLOCK[7][4] = {   // Font 3: khoi vuong (ngang 4px, doc 3px)
+    {1, 0, 9, 4}, {8, 0, 3, 10}, {8, 9, 3, 10}, {1, 15, 9, 4}, {0, 9, 3, 10}, {0, 0, 3, 10}, {1, 8, 9, 3}};
+  static const int8_t SEG_THIN[7][4] = {    // Font 4: net thanh manh (2px)
+    {1, 0, 9, 2}, {9, 1, 2, 8}, {9, 10, 2, 8}, {1, 17, 9, 2}, {0, 10, 2, 8}, {0, 1, 2, 8}, {1, 8, 9, 2}};
+  static const int8_t SEG_RETRO[7][2][4] = {  // Font 7: 7-doan net dut (moi doan 2 khuc)
+    {{1, 0, 4, 3}, {6, 0, 4, 3}},   {{8, 1, 3, 3}, {8, 5, 3, 3}},   {{8, 10, 3, 3}, {8, 14, 3, 3}},
+    {{1, 16, 4, 3}, {6, 16, 4, 3}}, {{0, 10, 3, 3}, {0, 14, 3, 3}}, {{0, 1, 3, 3}, {0, 5, 3, 3}},
+    {{1, 8, 4, 3}, {6, 8, 4, 3}}};
+
   if (digit > 9) return;
   if (scale < 1) scale = 1;
+  if (cellW < 1) cellW = 11;
+  if (cellH < 1) cellH = 19;
+  const int16_t W = (int16_t)cellW * scale;
+  const int16_t H = (int16_t)cellH * scale;
   uint8_t mask = segMap[digit];
 
-  if (fontId == 0) {
-    // Font 0: 7-đoạn bo góc (3px)
-    if (mask & 0b0000001) dma_display->fillRect(x + 1 * scale, y, 9 * scale, 3 * scale, color);
-    if (mask & 0b0000010) dma_display->fillRect(x + 8 * scale, y + 1 * scale, 3 * scale, 8 * scale, color);
-    if (mask & 0b0000100) dma_display->fillRect(x + 8 * scale, y + 10 * scale, 3 * scale, 8 * scale, color);
-    if (mask & 0b0001000) dma_display->fillRect(x + 1 * scale, y + 16 * scale, 9 * scale, 3 * scale, color);
-    if (mask & 0b0010000) dma_display->fillRect(x, y + 10 * scale, 3 * scale, 8 * scale, color);
-    if (mask & 0b0100000) dma_display->fillRect(x, y + 1 * scale, 3 * scale, 8 * scale, color);
-    if (mask & 0b1000000) dma_display->fillRect(x + 1 * scale, y + 8 * scale, 9 * scale, 3 * scale, color);
-  } else if (fontId == 1) {
-    // Font 1: 7-đoạn góc vuông cổ điển (3px)
-    if (mask & 0b0000001) dma_display->fillRect(x, y, 11 * scale, 3 * scale, color);
-    if (mask & 0b0000010) dma_display->fillRect(x + 8 * scale, y, 3 * scale, 10 * scale, color);
-    if (mask & 0b0000100) dma_display->fillRect(x + 8 * scale, y + 9 * scale, 3 * scale, 10 * scale, color);
-    if (mask & 0b0001000) dma_display->fillRect(x, y + 16 * scale, 11 * scale, 3 * scale, color);
-    if (mask & 0b0010000) dma_display->fillRect(x, y + 9 * scale, 3 * scale, 10 * scale, color);
-    if (mask & 0b0100000) dma_display->fillRect(x, y, 3 * scale, 10 * scale, color);
-    if (mask & 0b1000000) dma_display->fillRect(x, y + 8 * scale, 11 * scale, 3 * scale, color);
-  } else if (fontId == 2) {
-    // Font 2: Khối vuông hiện đại (nét siêu dày 4px ngang, 3px dọc)
-    if (mask & 0b0000001) dma_display->fillRect(x + 1 * scale, y, 9 * scale, 4 * scale, color);
-    if (mask & 0b0000010) dma_display->fillRect(x + 8 * scale, y, 3 * scale, 10 * scale, color);
-    if (mask & 0b0000100) dma_display->fillRect(x + 8 * scale, y + 9 * scale, 3 * scale, 10 * scale, color);
-    if (mask & 0b0001000) dma_display->fillRect(x + 1 * scale, y + 15 * scale, 9 * scale, 4 * scale, color);
-    if (mask & 0b0010000) dma_display->fillRect(x, y + 9 * scale, 3 * scale, 10 * scale, color);
-    if (mask & 0b0100000) dma_display->fillRect(x, y, 3 * scale, 10 * scale, color);
-    if (mask & 0b1000000) dma_display->fillRect(x + 1 * scale, y + 8 * scale, 9 * scale, 3 * scale, color);
-  } else if (fontId == 3) {
-    // Font 3: Nét thanh mảnh hiện đại (2px)
-    if (mask & 0b0000001) dma_display->fillRect(x + 1 * scale, y, 9 * scale, 2 * scale, color);
-    if (mask & 0b0000010) dma_display->fillRect(x + 9 * scale, y + 1 * scale, 2 * scale, 8 * scale, color);
-    if (mask & 0b0000100) dma_display->fillRect(x + 9 * scale, y + 10 * scale, 2 * scale, 8 * scale, color);
-    if (mask & 0b0001000) dma_display->fillRect(x + 1 * scale, y + 17 * scale, 9 * scale, 2 * scale, color);
-    if (mask & 0b0010000) dma_display->fillRect(x, y + 10 * scale, 2 * scale, 8 * scale, color);
-    if (mask & 0b0100000) dma_display->fillRect(x, y + 1 * scale, 2 * scale, 8 * scale, color);
-    if (mask & 0b1000000) dma_display->fillRect(x + 1 * scale, y + 8 * scale, 9 * scale, 2 * scale, color);
-  } else if (fontId == 4) {
-    // Font 4: Dot Matrix LED (5x7 chấm bi, mỗi chấm 2x2)
-    for (int row = 0; row < 7; row++) {
-      uint8_t bits = DOT_FONT_5X7[digit][row];
-      for (int col = 0; col < 5; col++) {
-        if (bits & (1 << (4 - col))) {
-          int16_t dx = x + (col * 2) * scale;
-          int16_t dy = y + (row * 3) * scale;
-          if (dy + 2 * scale <= y + 19 * scale) {
-            dma_display->fillRect(dx, dy, 2 * scale, 2 * scale, color);
-          }
-        }
-      }
-    }
-  } else if (fontId == 5) {
-    // Font 5: Font tiếng Việt IOT47. Font nhỏ (<= 16 hàng) phóng to 2x,
-    // font cỡ 19 (cao hơn 16 hàng) vẽ 1:1 cho vừa ô ký tự 11x19
+  if (fontId == 4) fontId = 0; // Font cham bi LED da bi bo -> dung Font 1
+
+  if (fontId == 5) {
+    // Font tieng Viet IOT47: phong/thu chu so cho cao dung H pixel (uu tien chieu cao),
+    // neu qua rong thi ep ngang cho vua o W.
+    const VnDigitMetrics &m = vnDigitMetrics(vnFontId);
     uint8_t idx = (uint8_t)('0' + digit);
     uint8_t gw = vnFontGetCharWidthAt(vnFontId, idx);
-    uint8_t gh = vnFontGetCharHeightAt(vnFontId, idx);
-    uint8_t gt = vnFontGetCharTopAt(vnFontId, idx);
-    int16_t unit = (vnFontGetFontHeightAt(vnFontId) > VN_FONT_SMALL_HEIGHT) ? scale : 2 * scale;
-    int16_t ox = x + (11 * scale - gw * unit) / 2;
-    int16_t oy = y + (19 * scale - gh * unit) / 2;
-    for (int col = 0; col < gw; col++) {
-      for (int row = 0; row < gh; row++) {
-        if (vnFontReadPixelAt(vnFontId, col, row + gt, idx)) {
-          dma_display->fillRect(ox + col * unit, oy + row * unit, unit, unit, color);
+    float sy = (float)H / (float)m.height;
+    float sx = sy;
+    if ((float)m.maxW * sx > (float)W) sx = (float)W / (float)m.maxW;
+    int16_t dw = (int16_t)(gw * sx + 0.5f);
+    if (dw > W) dw = W;
+    int16_t ox = x + (W - dw) / 2;
+    for (int16_t dy = 0; dy < H; dy++) {
+      int16_t py = y + dy;
+      if (py < 0 || py >= (int16_t)panelHeight) continue;
+      int srcY = m.top + (int)((dy + 0.5f) / sy);
+      for (int16_t dx = 0; dx < dw; dx++) {
+        int srcX = (int)((dx + 0.5f) / sx);
+        if (vnFontReadPixelAt(vnFontId, srcX, srcY, idx)) {
+          dma_display->drawPixel(ox + dx, py, color);
         }
       }
     }
-  } else {
-    // Font 6: 7-đoạn nét đứt (Retro Digital)
-    if (mask & 0b0000001) { dma_display->fillRect(x + 1 * scale, y, 4 * scale, 3 * scale, color); dma_display->fillRect(x + 6 * scale, y, 4 * scale, 3 * scale, color); }
-    if (mask & 0b0000010) { dma_display->fillRect(x + 8 * scale, y + 1 * scale, 3 * scale, 3 * scale, color); dma_display->fillRect(x + 8 * scale, y + 5 * scale, 3 * scale, 3 * scale, color); }
-    if (mask & 0b0000100) { dma_display->fillRect(x + 8 * scale, y + 10 * scale, 3 * scale, 3 * scale, color); dma_display->fillRect(x + 8 * scale, y + 14 * scale, 3 * scale, 3 * scale, color); }
-    if (mask & 0b0001000) { dma_display->fillRect(x + 1 * scale, y + 16 * scale, 4 * scale, 3 * scale, color); dma_display->fillRect(x + 6 * scale, y + 16 * scale, 4 * scale, 3 * scale, color); }
-    if (mask & 0b0010000) { dma_display->fillRect(x, y + 10 * scale, 3 * scale, 3 * scale, color); dma_display->fillRect(x, y + 14 * scale, 3 * scale, 3 * scale, color); }
-    if (mask & 0b0100000) { dma_display->fillRect(x, y + 1 * scale, 3 * scale, 3 * scale, color); dma_display->fillRect(x, y + 5 * scale, 3 * scale, 3 * scale, color); }
-    if (mask & 0b1000000) { dma_display->fillRect(x + 1 * scale, y + 8 * scale, 4 * scale, 3 * scale, color); dma_display->fillRect(x + 6 * scale, y + 8 * scale, 4 * scale, 3 * scale, color); }
+    return;
+  }
+
+  if (fontId == 6) {
+    for (uint8_t s = 0; s < 7; s++) {
+      if (!(mask & (1 << s))) continue;
+      for (uint8_t k = 0; k < 2; k++) {
+        const int8_t *r = SEG_RETRO[s][k];
+        clockRect(x, y, W, H, r[0], r[1], r[2], r[3], color);
+      }
+    }
+    return;
+  }
+
+  const int8_t (*seg)[4] = SEG_ROUND;
+  if (fontId == 1) seg = SEG_SQUARE;
+  else if (fontId == 2) seg = SEG_BLOCK;
+  else if (fontId == 3) seg = SEG_THIN;
+  for (uint8_t s = 0; s < 7; s++) {
+    if (mask & (1 << s)) clockRect(x, y, W, H, seg[s][0], seg[s][1], seg[s][2], seg[s][3], color);
   }
 }
 

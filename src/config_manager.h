@@ -16,8 +16,9 @@ struct ConfigData {
   uint8_t brightness;           // Screen brightness: 10-100% (default: 100)
   bool autoBrightness;          // Auto brightness via LDR (default: false)
   bool showSeconds;             // Show seconds on clock: true/false (default: false)
-  uint8_t clockFont;            // 0..6: 7 font styles for HH:MM
+  uint8_t clockFont;            // 0..6: font styles for HH:MM
   uint8_t clockVnFont;          // vn_font index used when clockFont == 5 (height >= 16)
+  uint8_t clockFontSize;        // 19 (11x19) or 21 (13x21, default)
   uint8_t row2Transition;       // 0..4: Transition effect for bottom row
   uint16_t ntpSyncMinutes;      // Auto NTP->RTC sync interval in minutes (0=off, default=60)
   bool rainbowEffect;           // Legacy global rainbow flag (kept for compatibility)
@@ -62,6 +63,9 @@ struct ConfigData {
 // Configuration management functions
 uint8_t defaultVnFontIndex(void); // "Ve8" index in vn_font
 uint8_t defaultClockVnFontIndex(void); // font dau tien co chieu cao >= 16 (dung cho Gio:Phut)
+uint8_t sanitizeMarqueeFont(uint8_t idx);       // chi font < 16 hang, nguoc lai -> Ve8
+uint8_t sanitizeClockFontStyle(uint8_t style);  // bo Font 5 (cham bi) -> Font 1
+uint8_t sanitizeClockFontSize(uint8_t size);    // chi chap nhan 19 hoac 21 (mac dinh 21)
 void loadConfig(ConfigData &config);
 bool saveConfig(const ConfigData &config);
 void clearConfig();

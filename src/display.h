@@ -24,10 +24,14 @@ void drawACircumflexDotBelow(int16_t x, int16_t y, uint16_t color, uint8_t scale
 void drawOutdoorIcon(int16_t x, int16_t y, uint16_t color, uint8_t scale = 1);
 void drawIndoorIcon(int16_t x, int16_t y, uint16_t color, uint8_t scale = 1);
 
-// 7 clock font styles (base size 11x19, scaled by `scale` for 64x32 or 128x64)
+// Clock digit styles. Designed on an 11x19 grid, stretched to a cellW x cellH cell
+// (panel units of 64x32, multiplied by `scale` for 128x64).
 // vnFontId: chi so font tieng Viet trong vn_font, chi dung cho fontId = 5
+// (chu so duoc phong/thu cho cao dung cellH).
+#define CLOCK_CELL_W 13
+#define CLOCK_CELL_H 21
 void drawClockDigit(int16_t x, int16_t y, uint8_t digit, uint8_t fontId, uint8_t scale, uint16_t color,
-                    uint8_t vnFontId);
+                    uint8_t vnFontId, uint8_t cellW = 11, uint8_t cellH = 19);
 void drawLargeDigit(int16_t x, int16_t y, uint8_t digit, uint16_t color);
 
 // Display brightness control

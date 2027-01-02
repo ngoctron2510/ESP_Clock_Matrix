@@ -382,15 +382,23 @@
           <option value="1">Font 2: 7-đoạn góc vuông cổ điển</option>
           <option value="2">Font 3: Khối vuông hiện đại</option>
           <option value="3">Font 4: Nét thanh mảnh</option>
-          <option value="4">Font 5: Chấm bi LED (Dot Matrix)</option>
           <option value="6">Font 7: 7-đoạn nét đứt Retro</option>
         </select>
         <div style="font-size: 12px; color: #64748b; margin-top: 4px">
           Chọn kiểu 7-đoạn / LED ở trên, hoặc chọn <strong>Font tiếng Việt (IOT47)</strong>
-          ở cuối danh sách để hiển thị giờ : phút bằng font chữ tiếng Việt. Danh sách
-          chỉ gồm các font cao từ 16px trở lên (font nhỏ hơn đã được bỏ); font 16px
-          được phóng to gấp đôi, font lớn hơn hiển thị 1:1 trong ô số 11×19.
+          ở cuối danh sách để hiển thị giờ : phút bằng font chữ tiếng Việt (Verdana10,
+          arial19, Ta19, Se19, Br19, TimeNewRoMan18, F18, So18, Po18B, He18, Po24B, Neo18,
+          Li19, Nes19, Sis19, Ro19, h_to2, Te22). Mọi font đều được phóng/thu theo
+          kích thước đã chọn bên dưới (19px hoặc 21px trên tấm P5 64×32, gấp đôi trên tấm 128×64).
         </div>
+      </div>
+
+      <div class="item">
+        <label>Kích thước font Giờ : Phút</label>
+        <select id="clockFontSize">
+          <option value="21">21px - Cỡ lớn (ô 13×21, mặc định)</option>
+          <option value="19">19px - Cỡ tiêu chuẩn (ô 11×19)</option>
+        </select>
       </div>
 
       <div class="item">
@@ -580,6 +588,24 @@
 
       <button id="btn" onclick="sendData()">Lưu cấu hình</button>
       <div id="msg"></div>
+
+      <!-- Cập nhật firmware qua WiFi (OTA) -->
+      <div class="item" style="margin-top: 18px; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0">
+        <label style="margin-bottom: 8px; display: block; color: var(--p)">Cập nhật Firmware qua WiFi (OTA)</label>
+        <input type="file" id="otaFile" accept=".bin" style="margin-bottom: 8px; font-size: 13px" />
+        <button id="otaBtn" type="button" style="background: #f59e0b">Nạp Firmware</button>
+        <div style="margin-top: 10px; background: #e2e8f0; border-radius: 6px; height: 14px; overflow: hidden">
+          <div id="otaBar" style="height: 100%; width: 0%; background: #22c55e; transition: width 0.2s"></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; margin-top: 4px">
+          <span id="otaStatus" style="color: #475569">Chọn file .bin (trong .pio\build\esp32dev\) rồi bấm Nạp Firmware</span>
+          <span id="otaPct" style="font-weight: bold; color: var(--p)">0%</span>
+        </div>
+        <div style="font-size: 12px; color: #64748b; margin-top: 6px">
+          Không tắt nguồn trong khi đang nạp. Thiết bị sẽ tự khởi động lại sau khi cập nhật xong.
+          Nếu lỗi, firmware cũ vẫn chạy bình thường.
+        </div>
+      </div>
     </div>
 
     <script>
@@ -639,7 +665,7 @@
       }
 
       const DEFAULT_VN_FONT_NAME = "Ve8";
-      const DEFAULT_VN_FONT_INDEX = 27; // vi tri cua Ve8 trong danh sach font tieng Viet
+      const DEFAULT_VN_FONT_INDEX = 4; // vi tri cua Ve8 trong danh sach font tieng Viet
       const SMALL_FONT_MAX_HEIGHT = 16;
       const CLOCK_FONT_MIN_HEIGHT = 16; // font nho hon 16px khong dung cho Gio:Phut
       let savedClockVnFont = DEFAULT_VN_FONT_INDEX;
@@ -648,66 +674,21 @@
       // Dung khi mo file truc tiep (khong goi duoc /api/config). Khi co du lieu
       // tu thiet bi thi danh sach cua thiet bi se thay the danh sach nay.
       const FALLBACK_VN_FONTS = [
-        ["MakeFont_Font1", 14, 9],
-        ["Gothic", 12, 7],
-        ["Gothic8", 12, 7],
-        ["TimeNewRoMan10", 15, 9],
-        ["Verdana10", 16, 9],
-        ["_Verdana10", 16, 9],
-        ["Verdana8", 14, 8],
-        ["MsGoThic8", 12, 7],
-        ["MsGoThic9", 13, 9],
-        ["MsGoThic10", 15, 10],
-        ["Tahoma8", 14, 8],
-        ["MsGothic6", 10, 6],
-        ["MsPGothic7", 11, 6],
-        ["SimSun8", 12, 8],
-        ["Verdana9", 15, 9],
-        ["Verdana7", 13, 7],
-        ["TimeNewRoMan_9_space2", 14, 9],
-        ["Arial_hep", 15, 8],
-        ["SG", 11, 6],
-        ["SG8", 11, 6],
         ["Po8", 15, 8],
         ["Ta7", 11, 7],
-        ["Ta6", 10, 6],
         ["He8", 14, 8],
         ["SegoeUI", 14, 8],
-        ["Ve6", 10, 6],
-        ["Ve7", 10, 6],
         ["Ve8", 13, 8],
-        ["times19", 27, 16],
+        ["Verdana10", 16, 9],
         ["arial19", 28, 17],
         ["Ta19", 29, 18],
         ["Se19", 32, 17],
         ["Br19", 28, 16],
-        ["TimeNewRoMan12", 18, 11],
-        ["TimeNewRoMan11", 18, 10],
-        ["Verdana11", 18, 11],
-        ["_Verdana11", 18, 11],
-        ["TimeNewRomanx1", 25, 14],
-        ["TimeNewRomanx2", 23, 12],
-        ["Tahoma1", 22, 12],
-        ["F18", 31, 17],
-        ["F16", 31, 17],
         ["TimeNewRoMan18", 26, 16],
-        ["Arial_Matrix", 20, 11],
-        ["Arial12", 20, 11],
-        ["Arial14", 23, 15],
-        ["Arial14B", 23, 14],
-        ["Aris12", 27, 12],
-        ["Aris8", 18, 9],
-        ["So12", 21, 11],
-        ["Po12", 21, 11],
+        ["F18", 31, 17],
         ["So18", 32, 17],
-        ["So14", 25, 13],
-        ["So14B", 25, 13],
-        ["Po14B", 25, 13],
-        ["Po18", 32, 17],
         ["Po18B", 32, 17],
-        ["He12", 21, 11],
         ["He18", 32, 17],
-        ["Po24", 43, 22],
         ["Po24B", 43, 22],
         ["Neo18", 26, 18],
         ["Li19", 29, 19],
@@ -715,21 +696,14 @@
         ["Sis19", 29, 19],
         ["Ro19", 28, 17],
         ["h_to2", 33, 21],
-        ["h_to3", 33, 21],
-        ["Di19", 25, 17],
-        ["h_to1", 20, 12],
+        ["Te22", 29, 20],
       ];
 
       function vnFontLabel(name, height, digitHeight) {
         const isBigFont = height >= SMALL_FONT_MAX_HEIGHT;
         let info = "";
         if (isBigFont && digitHeight) {
-          info =
-            " (số cao " +
-            digitHeight +
-            "px" +
-            (digitHeight > 19 ? " - vượt ô 19px" : "") +
-            ")";
+          info = " (số gốc " + digitHeight + "px)";
         } else if (height) {
           info = " (cao " + height + "px)";
         }
@@ -779,9 +753,10 @@
           document.getElementById("clockFont"),
           names, heights, digitHeights, CLOCK_FONT_MIN_HEIGHT, 0, "v"
         );
+        // Chay chu: chi font nho < 16 hang (Po8, Ta7, He8, SegoeUI, Ve8)
         fillVnFontSelect(
           document.getElementById("marqueeFont"),
-          names, heights, digitHeights, 0, SMALL_FONT_MAX_HEIGHT, ""
+          names, heights, digitHeights, 0, CLOCK_FONT_MIN_HEIGHT - 1, ""
         );
         return true;
       }
@@ -887,10 +862,18 @@
                 );
                 if (firstVn) cf.value = firstVn.value;
               }
-              if (cf.selectedIndex < 0) cf.value = String(cfg.clockFont);
+              // Font cham bi LED (4) da bi bo -> ve Font 1
+              if (cf.selectedIndex < 0) cf.value = "0";
+            }
+            if (typeof cfg.clockFontSize === "number") {
+              document.getElementById("clockFontSize").value = String(
+                cfg.clockFontSize === 19 ? 19 : 21
+              );
             }
             if (typeof cfg.marqueeFont === "number") {
-              document.getElementById("marqueeFont").value = cfg.marqueeFont;
+              const mf = document.getElementById("marqueeFont");
+              mf.value = cfg.marqueeFont;
+              if (mf.selectedIndex < 0) mf.value = String(DEFAULT_VN_FONT_INDEX);
             }
             if (typeof cfg.row2Transition === "number") {
               document.getElementById("row2Transition").value = cfg.row2Transition;
@@ -1268,6 +1251,7 @@
         } else {
           clockFont = parseInt(clockFontSel, 10) || 0;
         }
+        const clockFontSize = parseInt(document.getElementById('clockFontSize').value, 10) === 19 ? 19 : 21;
         const row2Transition = parseInt(document.getElementById('row2Transition').value);
         const ntpSyncMinutes = parseInt(document.getElementById('ntpSyncMinutes').value);
         const showSeconds = document.getElementById('showSeconds').checked;
@@ -1301,6 +1285,7 @@
           panelSize: panelSize,
           clockFont: clockFont,
           clockVnFont: clockVnFont,
+          clockFontSize: clockFontSize,
           row2Transition: row2Transition,
           ntpSyncMinutes: ntpSyncMinutes,
           brightness: brightness,
@@ -1360,6 +1345,106 @@
 
         xhr.send(JSON.stringify(payload));
       }
+
+      // ---------------------- Cập nhật firmware qua WiFi (OTA) ----------------------
+      function setOtaStatus(text, kind) {
+        const el = document.getElementById("otaStatus");
+        el.textContent = text;
+        el.style.color =
+          kind === "error" ? "#dc2626" : kind === "ok" ? "#16a34a" : "#475569";
+      }
+
+      function startOtaUpload() {
+        const input = document.getElementById("otaFile");
+        const bar = document.getElementById("otaBar");
+        const pct = document.getElementById("otaPct");
+        const btn = document.getElementById("otaBtn");
+        const file = input.files && input.files[0];
+
+        if (!file) {
+          setOtaStatus("Vui lòng chọn file firmware (.bin)", "error");
+          return;
+        }
+        if (!/\.bin$/i.test(file.name)) {
+          setOtaStatus("File không hợp lệ: hãy chọn file .bin (firmware.bin)", "error");
+          return;
+        }
+        if (
+          !confirm(
+            "Cập nhật firmware bằng file \"" +
+              file.name +
+              "\" (" +
+              (file.size / 1024 / 1024).toFixed(2) +
+              " MB)?\nKhông tắt nguồn trong khi đang cập nhật."
+          )
+        ) {
+          return;
+        }
+
+        btn.disabled = true;
+        bar.style.width = "0%";
+        pct.textContent = "0%";
+        setOtaStatus("Đang tải firmware lên thiết bị, không tắt nguồn...", "");
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/ota", true);
+        xhr.setRequestHeader("Content-Type", "application/octet-stream");
+
+        xhr.upload.onprogress = function (e) {
+          if (!e.lengthComputable) return;
+          const p = Math.min(100, Math.round((e.loaded / e.total) * 100));
+          bar.style.width = p + "%";
+          pct.textContent = p + "%";
+          if (p >= 100) setOtaStatus("Đang ghi firmware vào flash và kiểm tra...", "");
+        };
+
+        xhr.onload = function () {
+          let res = {};
+          try {
+            res = JSON.parse(xhr.responseText);
+          } catch (err) {}
+          if (xhr.status === 200 && res.status === "ok") {
+            bar.style.width = "100%";
+            pct.textContent = "100%";
+            setOtaStatus(
+              "Cập nhật thành công! Thiết bị đang khởi động lại...",
+              "ok"
+            );
+            // Chờ thiết bị khởi động lại rồi tự tải lại trang
+            let tries = 0;
+            setTimeout(function pollReboot() {
+              fetch("/api/config", { cache: "no-store" })
+                .then(function () {
+                  location.reload();
+                })
+                .catch(function () {
+                  if (++tries < 10) setTimeout(pollReboot, 3000);
+                });
+            }, 6000);
+          } else {
+            setOtaStatus(
+              "Lỗi: " + (res.message || "HTTP " + xhr.status),
+              "error"
+            );
+            btn.disabled = false;
+          }
+        };
+
+        xhr.onerror = function () {
+          setOtaStatus(
+            "Mất kết nối tới thiết bị. Nếu vừa nạp xong, thiết bị đang khởi động lại - hãy kết nối lại WiFi và tải lại trang.",
+            "error"
+          );
+          btn.disabled = false;
+        };
+
+        xhr.send(file);
+      }
+
+      window.addEventListener("DOMContentLoaded", function () {
+        const otaBtn = document.getElementById("otaBtn");
+        if (otaBtn) otaBtn.addEventListener("click", startOtaUpload);
+      });
     </script>
 
     <footer>

@@ -13,7 +13,7 @@
 // (cac font nho hon 16 hang bi loai khoi tuy chon font cua Gio:Phut)
 #define VN_FONT_CLOCK_MIN_HEIGHT 16
 
-// --- Chon font (danh sach font lay tu IOT47 FontMaker: 26 font nho + 44 font lon) ---
+// --- Chon font (rut gon tu IOT47 FontMaker: 5 font nho cho chay chu + 17 font lon cho Gio:Phut) ---
 uint8_t vnFontGetFontCount(void);
 const char *vnFontGetFontName(uint8_t fontIdx);
 uint8_t vnFontFindFont(const char *name); // tra ve chi so font hoac VN_FONT_INVALID

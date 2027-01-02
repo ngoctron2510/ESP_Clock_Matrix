@@ -25,10 +25,22 @@ static uint8_t sanitizeClockVnFont(uint8_t idx) {
   return defaultClockVnFontIndex();
 }
 
-// Font chay chu: chi chap nhan font nho (<= 16 hang)
-static uint8_t sanitizeMarqueeFont(uint8_t idx) {
-  if (idx < vnFontGetFontCount() && vnFontGetFontHeightAt(idx) <= VN_FONT_SMALL_HEIGHT) return idx;
+// Font chay chu: chi chap nhan font nho (< 16 hang: Po8, Ta7, He8, SegoeUI, Ve8)
+uint8_t sanitizeMarqueeFont(uint8_t idx) {
+  if (idx < vnFontGetFontCount() && vnFontGetFontHeightAt(idx) < VN_FONT_CLOCK_MIN_HEIGHT) return idx;
   return defaultVnFontIndex();
+}
+
+// Kieu font Gio:Phut: 0..3 (Font 1..4), 5 (font tieng Viet), 6 (Font 7).
+// Font 5 (cham bi LED, gia tri 4) da bi bo -> ve Font 1.
+uint8_t sanitizeClockFontStyle(uint8_t style) {
+  if (style <= 3 || style == 5 || style == 6) return style;
+  return 0;
+}
+
+// Kich thuoc font Gio:Phut: 19 (o 11x19) hoac 21 (o 13x21, mac dinh)
+uint8_t sanitizeClockFontSize(uint8_t size) {
+  return (size == 19) ? 19 : 21;
 }
 
 void loadConfig(ConfigData &config) {
@@ -51,8 +63,9 @@ void loadConfig(ConfigData &config) {
   config.brightness = preferences.getUChar("brightness", 100); // Default: 100%
   config.autoBrightness = preferences.getBool("autoBright", false); // Default: OFF
   config.showSeconds = preferences.getBool("showSeconds", false); // Default: OFF
-  config.clockFont = preferences.getUChar("clockFont", 0); // Default: 0
+  config.clockFont = sanitizeClockFontStyle(preferences.getUChar("clockFont", 0)); // Default: 0
   config.clockVnFont = sanitizeClockVnFont(preferences.getUChar("clockVnF", defaultClockVnFontIndex()));
+  config.clockFontSize = sanitizeClockFontSize(preferences.getUChar("clockSize", 21)); // Default: 21px
   config.row2Transition = preferences.getUChar("row2Trans", 1); // Default: 1 (Slide Up)
   config.ntpSyncMinutes = preferences.getUShort("ntpSyncMin", 60); // Default: 60 min (1 hour)
   config.rainbowEffect = preferences.getBool("rainbow", false); // Default: OFF
@@ -136,8 +149,9 @@ bool saveConfig(const ConfigData &config) {
   preferences.putUChar("brightness", config.brightness);
   preferences.putBool("autoBright", config.autoBrightness);
   preferences.putBool("showSeconds", config.showSeconds);
-  preferences.putUChar("clockFont", config.clockFont);
+  preferences.putUChar("clockFont", sanitizeClockFontStyle(config.clockFont));
   preferences.putUChar("clockVnF", sanitizeClockVnFont(config.clockVnFont));
+  preferences.putUChar("clockSize", sanitizeClockFontSize(config.clockFontSize));
   preferences.putUChar("row2Trans", config.row2Transition);
   preferences.putUShort("ntpSyncMin", config.ntpSyncMinutes);
   preferences.putBool("rainbow", config.rainbowEffect);

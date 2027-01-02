@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <DNSServer.h>
 #include <SPIFFS.h>
+#include <Update.h>
 #include <WiFi.h>
 #include <esp_mac.h>
 
@@ -48,8 +49,9 @@ void setupAPMode() {
   // Start AP with better compatibility settings
   // Parameters: SSID, password, channel, hidden, max_connection
   String apSsid = getApSsid();
+  const char *apPassword = "88888888";
   bool result = WiFi.softAP(apSsid.c_str(), // SSID: ESP32_Clock_xxxx
-                            "",             // No password (empty string)
+                            apPassword,     // WPA2 password
                             1,              // Channel 1 (most compatible)
                             false,          // Not hidden
                             4               // Max 4 connections
@@ -60,7 +62,7 @@ void setupAPMode() {
     Serial.print("AP IP address: ");
     Serial.println(IP);
     Serial.println("SSID: " + apSsid);
-    Serial.println("Password: (none)");
+    Serial.println("Password: configured");
     Serial.println("Channel: 1");
     Serial.println("Gateway: " + gateway.toString());
     Serial.println("Subnet: " + subnet.toString());
@@ -84,6 +86,119 @@ void setupCaptivePortal() {
 void handleDNS() {
   // Process DNS requests (call this in loop when in AP mode)
   dnsServer.processNextRequest();
+}
+
+// ---------------------------------------------------------------------------
+// OTA: cập nhật firmware qua WiFi từ giao diện web (POST /api/ota)
+// - Client gửi nguyên file .bin (Content-Type: application/octet-stream)
+// - Dữ liệu được ghi trực tiếp vào vùng app còn trống
+//   (esp_ota_get_next_update_partition) nên firmware đang chạy không bị ảnh hưởng
+// - Sau khi ghi xong, thiết bị tự khởi động lại và chạy firmware mới
+// ---------------------------------------------------------------------------
+static bool otaStarted = false;
+static bool otaFailed = false;
+static size_t otaExpected = 0;
+static size_t otaReceived = 0;
+static uint32_t otaLastPercent = 0;
+static String otaFailMsg;
+
+// Nhận từng khối dữ liệu firmware và ghi vào flash
+static void otaHandleBody(AsyncWebServerRequest *request, uint8_t *data, size_t len,
+                          size_t index, size_t total) {
+  (void)request;
+  if (index == 0) {
+    otaStarted = false;
+    otaFailed = false;
+    otaFailMsg = "";
+    otaExpected = total;
+    otaReceived = 0;
+    otaLastPercent = 0;
+    Serial.printf("\n[OTA] Bắt đầu nhận firmware: %u bytes\n", (unsigned)total);
+
+    // Nếu lần nạp trước bị ngắt giữa chừng (mất WiFi) thì hủy phiên cũ để giải phóng Update
+    if (Update.isRunning()) {
+      Serial.println("[OTA] Hủy phiên nạp dở dang trước đó");
+      Update.abort();
+    }
+
+    if (total == 0) {
+      otaFailed = true;
+      otaFailMsg = "Thiếu Content-Length của file firmware";
+      return;
+    }
+    if (!Update.begin(total, U_FLASH)) {
+      otaFailed = true;
+      otaFailMsg = String("Không thể ghi vào vùng OTA: ") + Update.errorString();
+      Serial.printf("[OTA] Update.begin lỗi: %s\n", Update.errorString());
+      return;
+    }
+    otaStarted = true;
+  }
+
+  if (!otaStarted || otaFailed) return;
+
+  if (Update.write(data, len) != len) {
+    otaFailed = true;
+    otaFailMsg = String("Ghi flash thất bại: ") + Update.errorString();
+    Serial.printf("[OTA] Update.write lỗi: %s\n", Update.errorString());
+    Update.abort();
+    otaStarted = false;
+    return;
+  }
+  otaReceived += len;
+
+  // Log tiến độ mỗi 10%
+  uint32_t percent = (uint32_t)((otaReceived * 100ULL) / otaExpected);
+  if (percent >= otaLastPercent + 10) {
+    otaLastPercent = percent - (percent % 10);
+    Serial.printf("[OTA] Đã nhận %u%% (%u/%u KB)\n", (unsigned)percent,
+                  (unsigned)(otaReceived / 1024), (unsigned)(otaExpected / 1024));
+  }
+}
+
+// Kết thúc: kiểm tra firmware và trả kết quả JSON (gọi sau khi nhận đủ body)
+static void otaHandleDone(AsyncWebServerRequest *request) {
+  bool ok = false;
+  String msg;
+
+  if (otaFailed) {
+    msg = otaFailMsg;
+  } else if (!otaStarted || otaReceived == 0) {
+    msg = "Không nhận được dữ liệu firmware";
+  } else if (otaReceived != otaExpected) {
+    msg = "Kích thước không khớp (" + String((unsigned long)otaReceived) + "/" +
+          String((unsigned long)otaExpected) + " bytes)";
+  } else if (Update.end(true) && !Update.hasError()) {
+    ok = true;
+    msg = "Cập nhật firmware thành công";
+  } else {
+    msg = String("Firmware không hợp lệ: ") + Update.errorString();
+  }
+
+  Serial.printf("[OTA] %s (%s, %u/%u bytes)\n", ok ? "THÀNH CÔNG" : "THẤT BẠI",
+                msg.c_str(), (unsigned)otaReceived, (unsigned)otaExpected);
+
+  JsonDocument doc;
+  doc["status"] = ok ? "ok" : "error";
+  doc["message"] = msg;
+  doc["received"] = otaReceived;
+  doc["total"] = otaExpected;
+  String body;
+  serializeJson(doc, body);
+
+  AsyncWebServerResponse *response =
+      request->beginResponse(ok ? 200 : 500, "application/json", body);
+  response->addHeader("Access-Control-Allow-Origin", "*");
+  response->addHeader("Connection", "close");
+  request->send(response);
+
+  if (ok) {
+    Serial.println("[OTA] Khởi động lại thiết bị để chạy firmware mới...");
+    delay(1500); // chờ response được gửi về trình duyệt
+    ESP.restart();
+  } else if (otaStarted) {
+    Update.abort();
+  }
 }
 
 void setupWebServer() {
@@ -369,6 +484,7 @@ void setupWebServer() {
     doc["showSeconds"] = currentConfig.showSeconds;
     doc["clockFont"] = currentConfig.clockFont;
     doc["clockVnFont"] = currentConfig.clockVnFont;
+    doc["clockFontSize"] = currentConfig.clockFontSize;
     doc["row2Transition"] = currentConfig.row2Transition;
     doc["ntpSyncMinutes"] = currentConfig.ntpSyncMinutes;
     doc["rainbowEffect"] = currentConfig.rainbowEffect;
@@ -511,12 +627,13 @@ void setupWebServer() {
         newConfig.brightness = doc["brightness"] | 100; // Default: 100%
         newConfig.autoBrightness = doc["autoBrightness"] | false; // Default: false
         newConfig.showSeconds = doc["showSeconds"] | false; // Default: false
-        newConfig.clockFont = doc["clockFont"] | 0;
+        newConfig.clockFont = sanitizeClockFontStyle(doc["clockFont"] | 0);
         newConfig.clockVnFont = doc["clockVnFont"] | (int)defaultClockVnFontIndex();
         if (newConfig.clockVnFont >= vnFontGetFontCount() ||
             vnFontGetFontHeightAt(newConfig.clockVnFont) < VN_FONT_CLOCK_MIN_HEIGHT) {
           newConfig.clockVnFont = defaultClockVnFontIndex();
         }
+        newConfig.clockFontSize = sanitizeClockFontSize(doc["clockFontSize"] | 21);
         newConfig.row2Transition = doc["row2Transition"] | 1;
         newConfig.ntpSyncMinutes = doc["ntpSyncMinutes"] | 60;
         newConfig.rainbowEffect = doc["rainbowEffect"] | false; // Default: false
@@ -530,13 +647,9 @@ void setupWebServer() {
         String marqTxt = doc["marqueeText"] | "";
         marqTxt.toCharArray(newConfig.marqueeText, sizeof(newConfig.marqueeText));
         newConfig.marqueeSpeed = doc["marqueeSpeed"] | 5;
-        newConfig.marqueeFont = doc["marqueeFont"] | (int)defaultVnFontIndex();
-        if (newConfig.marqueeFont >= vnFontGetFontCount() ||
-            vnFontGetFontHeightAt(newConfig.marqueeFont) > VN_FONT_SMALL_HEIGHT) {
-          newConfig.marqueeFont = defaultVnFontIndex();
-        }
-        Serial.printf("Clock font: %d (VN font: %s)\n", newConfig.clockFont,
-                      vnFontGetFontName(newConfig.clockVnFont));
+        newConfig.marqueeFont = sanitizeMarqueeFont(doc["marqueeFont"] | (int)defaultVnFontIndex());
+        Serial.printf("Clock font: %d (VN font: %s, size: %dpx)\n", newConfig.clockFont,
+                      vnFontGetFontName(newConfig.clockVnFont), newConfig.clockFontSize);
         Serial.printf("Marquee font: %s\n", vnFontGetFontName(newConfig.marqueeFont));
         newConfig.colorClock = doc["colorClock"] | 0x00FFFF;
         newConfig.colorWeekday = doc["colorWeekday"] | 0xFFFF00;
@@ -614,6 +727,9 @@ void setupWebServer() {
               "{\"status\":\"error\",\"message\":\"Failed to save\"}");
         }
       });
+
+  // API cập nhật firmware qua WiFi (OTA): POST file .bin dạng binary
+  server->on("/api/ota", HTTP_POST, otaHandleDone, NULL, otaHandleBody);
 
   // Fallback for requests that match no handler.
   // Khi truy cap qua IP mang LAN, mot so client (proxy, captive portal, bookmark)
